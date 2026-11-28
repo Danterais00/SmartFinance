@@ -36,10 +36,10 @@
     <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
 
     <!-- Hoja de Estilos con control de versión de caché -->
-    <link rel="stylesheet" href="css/styles.css?v=9.5">
+    <link rel="stylesheet" href="css/styles.css?v=9.6">
 
     <!-- Script Modular Orquestador -->
-    <script type="module" src="js/app.js?v=9.5"></script>
+    <script type="module" src="js/app.js?v=9.6"></script>
 </head>
 <body>
 
@@ -50,7 +50,7 @@
     <div id="login-screen">
         <div class="brand" style="margin-bottom: 24px;">
             <h1>Smart<span>Finance</span></h1>
-            <span class="app-ver-tag">PWA CONSOLE V9.5</span>
+            <span class="app-ver-tag">PWA CONSOLE V9.6</span>
         </div>
         <form id="form-auth-login">
             <div class="input-group">
@@ -227,6 +227,7 @@
                     <div class="input-group">
                         <label id="lbl-uni-origen">Cuenta Débito / Origen</label>
                         <select id="uni-origen" required></select>
+                        <div id="funding-recommendation-box" class="funding-rec-box" style="display: none;"></div>
                     </div>
 
                     <div class="input-group" id="box-uni-destino" style="display: none;">
@@ -308,6 +309,12 @@
                         </thead>
                         <tbody id="accuracy-body-real"></tbody>
                     </table>
+                </div>
+
+                <div class="section-box" id="payment-coverage-suggestions-box" style="margin-top: 20px;">
+                    <h3>Cobertura y Sugerencia de Pagos Pendientes</h3>
+                    <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;">Estimación de origen de fondos para lo que falta ejecutar en el mes, descontando reservas por prioridad y equivalencias ARS/USD.</p>
+                    <div id="payment-coverage-suggestions-list"></div>
                 </div>
 
                 <div class="section-box" style="margin-top: 20px;">
@@ -577,10 +584,64 @@
 
             <div class="section-box" style="margin-top: 20px;">
                 <h3>Crear Nueva Categoría Maestra</h3>
-                <form id="form-new-category" class="new-category-form-grid">
-                    <input type="text" id="new-cat-name" placeholder="Nombre de categoría..." required>
-                    <button type="submit" class="btn btn-sm" id="btn-new-cat-submit"><i class="fa-solid fa-plus"></i> Crear Categoría</button>
+                <form id="form-new-category" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)) auto; gap: 12px; align-items: end;">
+                    <div class="input-group" style="margin: 0;">
+                        <label>Nombre de Categoría</label>
+                        <input type="text" id="new-cat-name" placeholder="Nombre de categoría..." required>
+                    </div>
+                    <div class="input-group" style="margin: 0;">
+                        <label>Regla Inicial de Cuenta</label>
+                        <select id="new-cat-assigned-account"></select>
+                    </div>
+                    <div class="input-group" style="margin: 0; display: flex; align-items: center; gap: 8px; height: 42px;">
+                        <input type="checkbox" id="new-cat-allow-galicia" style="width: 18px; height: 18px; cursor: pointer;">
+                        <label for="new-cat-allow-galicia" style="margin: 0; cursor: pointer; text-transform: none;">Permitir Galicia</label>
+                    </div>
+                    <button type="submit" class="btn btn-sm" id="btn-new-cat-submit" style="height: 42px; padding: 0 18px;"><i class="fa-solid fa-plus"></i> Crear Categoría</button>
                 </form>
+            </div>
+
+            <div class="section-box" id="funding-rules-config-box" style="margin-top: 20px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 8px;">
+                    <h3 style="margin: 0;">Reglas de Origen de Fondos y Prioridad</h3>
+                    <button type="button" class="btn btn-sm" id="btn-save-funding-rules" style="background: var(--primary); font-weight: 700;">
+                        <i class="fa-solid fa-floppy-disk"></i> Guardar Reglas
+                    </button>
+                </div>
+                <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 14px;">Definí el orden de uso de cuentas (por defecto: Efectivo, Mercado Pago Dante, Mercado Pago Lore, Santander y Galicia reservada) y la cuenta asignada por categoría. Las tarjetas se pagan siempre con su cuenta vinculada.</p>
+
+                <div style="margin-bottom: 16px;">
+                    <label style="display: block; font-size: 11px; color: var(--text-muted); margin-bottom: 8px; font-weight: 700; text-transform: uppercase;">Orden de Prioridad de Cuentas</label>
+                    <div id="funding-priority-list" class="funding-priority-list"></div>
+                </div>
+
+                <div>
+                    <label style="display: block; font-size: 11px; color: var(--text-muted); margin-bottom: 8px; font-weight: 700; text-transform: uppercase;">Reglas por Categoría</label>
+                    <div class="table-wrapper">
+                        <table id="funding-category-rules-table">
+                            <thead>
+                                <tr>
+                                    <th>Categoría</th>
+                                    <th>Cuenta Asignada</th>
+                                    <th style="text-align: center;">Permitir Galicia</th>
+                                </tr>
+                            </thead>
+                            <tbody id="funding-category-rules-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <details style="margin-top: 12px; background: var(--bg-input); border: 1px solid var(--border-color); border-radius: 8px; padding: 10px 12px;">
+                    <summary style="cursor: pointer; font-size: 11.5px; font-weight: 700; color: var(--text-muted);">SQL de referencia para sincronizar en Supabase (tabla <code>user_funding_rules</code>)</summary>
+                    <pre style="margin-top: 8px; font-size: 11px; color: #e5e7eb; overflow-x: auto; white-space: pre-wrap;">create table if not exists public.user_funding_rules (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  rules_json jsonb not null default '{}'::jsonb,
+  updated_at timestamptz default now()
+);
+alter table public.user_funding_rules enable row level security;
+create policy "user_funding_rules_owner" on public.user_funding_rules
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);</pre>
+                </details>
             </div>
 
             <!-- TABLA DE AUDITORÍA Y CHANGELOG -->
