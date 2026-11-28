@@ -1,4 +1,4 @@
-import { _supabase, fetchMarketData, TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.5';
+import { _supabase, fetchMarketData, TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.6';
 import { 
     state, 
     CUENTAS_OPERATIVAS, 
@@ -15,7 +15,7 @@ import {
     syncOfflineQueue, 
     fetchDynamicCategories,
     withAssetVersion 
-} from './state.js?v=9.5';
+} from './state.js?v=9.6';
 import { 
     calcularEstadoRAG, 
     executeFinancialAuditEngine, 
@@ -24,8 +24,11 @@ import {
     convertTransactionToARS,
     isComputableBudgetExpense,
     sortCategoriesByNature,
-    evaluateCommitmentsAndAlerts
-} from './financeEngine.js?v=9.5';
+    evaluateCommitmentsAndAlerts,
+    normalizeFundingRulesConfig,
+    recommendPaymentSource,
+    buildMonthlyPendingPaymentSuggestions
+} from './financeEngine.js?v=9.6';
 import { 
     renderInteractiveChart, 
     renderInteractiveHistoryChart, 
@@ -37,10 +40,10 @@ import {
     resetInteractiveHistoryZoom,
     zoomPerformanceChart,
     zoomHistoryChart
-} from './charts.js?v=9.5';
-import { exportAuditPDF } from './pdfReport.js?v=9.5';
-import { parseVisaStatement } from './statementImporter.js?v=9.5';
-import { renderChangelogTable } from './changelog.js?v=9.5';
+} from './charts.js?v=9.6';
+import { exportAuditPDF } from './pdfReport.js?v=9.6';
+import { parseVisaStatement } from './statementImporter.js?v=9.6';
+import { renderChangelogTable } from './changelog.js?v=9.6';
 
 let parsedStatementItems = [];
 
@@ -502,6 +505,321 @@ function populateSelectOptions() {
     }
 }
 
+const FUNDING_RULES_STORAGE_PREFIX = 'sf_funding_rules_v96_';
+
+function getFundingRulesStorageKey() {
+    const uid = state.currentUser?.id || 'default';
+    return `${FUNDING_RULES_STORAGE_PREFIX}${uid}`;
+}
+
+function getEffectiveFundingConfig() {
+    const normalized = normalizeFundingRulesConfig(
+        state.fundingRulesConfig,
+        CUENTAS_SISTEMA_TOTAL,
+        state.misCategoriasUnificadas,
+        CUENTAS_TARJETAS
+    );
+    state.fundingRulesConfig = normalized;
+    return normalized;
+}
+
+async function loadFundingRulesFromSupabase() {
+    const fallbackRaw = localStorage.getItem(getFundingRulesStorageKey());
+    let localCfg = null;
+    if (fallbackRaw) {
+        try { localCfg = JSON.parse(fallbackRaw); } catch (e) {}
+    }
+
+    if (!state.currentUser || !navigator.onLine) {
+        state.fundingRulesConfig = normalizeFundingRulesConfig(
+            localCfg,
+            CUENTAS_SISTEMA_TOTAL,
+            state.misCategoriasUnificadas,
+            CUENTAS_TARJETAS
+        );
+        renderFundingRulesSettingsUI();
+        return;
+    }
+
+    try {
+        const { data, error } = await _supabase
+            .from('user_funding_rules')
+            .select('rules_json')
+            .eq('user_id', state.currentUser.id)
+            .maybeSingle();
+
+        if (error) {
+            // Si aún no existe la tabla o hay error transitorio, usa respaldo local sin interrumpir la carga
+            state.fundingRulesConfig = normalizeFundingRulesConfig(
+                localCfg,
+                CUENTAS_SISTEMA_TOTAL,
+                state.misCategoriasUnificadas,
+                CUENTAS_TARJETAS
+            );
+        } else if (data && data.rules_json) {
+            state.fundingRulesConfig = normalizeFundingRulesConfig(
+                data.rules_json,
+                CUENTAS_SISTEMA_TOTAL,
+                state.misCategoriasUnificadas,
+                CUENTAS_TARJETAS
+            );
+            localStorage.setItem(getFundingRulesStorageKey(), JSON.stringify(state.fundingRulesConfig));
+        } else {
+            state.fundingRulesConfig = normalizeFundingRulesConfig(
+                localCfg,
+                CUENTAS_SISTEMA_TOTAL,
+                state.misCategoriasUnificadas,
+                CUENTAS_TARJETAS
+            );
+        }
+    } catch (e) {
+        state.fundingRulesConfig = normalizeFundingRulesConfig(
+            localCfg,
+            CUENTAS_SISTEMA_TOTAL,
+            state.misCategoriasUnificadas,
+            CUENTAS_TARJETAS
+        );
+    }
+
+    renderFundingRulesSettingsUI();
+}
+
+async function saveFundingRulesConfig(nextConfig, showFeedback = true) {
+    const normalized = normalizeFundingRulesConfig(
+        nextConfig,
+        CUENTAS_SISTEMA_TOTAL,
+        state.misCategoriasUnificadas,
+        CUENTAS_TARJETAS
+    );
+    state.fundingRulesConfig = normalized;
+    try {
+        localStorage.setItem(getFundingRulesStorageKey(), JSON.stringify(normalized));
+    } catch (e) {}
+
+    if (state.currentUser && navigator.onLine) {
+        try {
+            const { error } = await _supabase
+                .from('user_funding_rules')
+                .upsert({
+                    user_id: state.currentUser.id,
+                    rules_json: normalized,
+                    updated_at: new Date().toISOString()
+                }, { onConflict: 'user_id' });
+
+            if (error) {
+                if (showFeedback) {
+                    window.UI.showToast("Reglas guardadas localmente (verificá la tabla en Supabase para sincronizar)");
+                }
+                return;
+            }
+        } catch (e) {
+            if (showFeedback) {
+                window.UI.showToast("Reglas guardadas localmente");
+            }
+            return;
+        }
+    }
+
+    if (showFeedback) {
+        window.UI.showToast("Reglas de origen de fondos guardadas");
+    }
+}
+
+function renderFundingRulesSettingsUI() {
+    const cfg = getEffectiveFundingConfig();
+    const listEl = document.getElementById('funding-priority-list');
+    const tbodyEl = document.getElementById('funding-category-rules-tbody');
+    const newCatAccSel = document.getElementById('new-cat-assigned-account');
+
+    if (newCatAccSel) {
+        const prevVal = newCatAccSel.value || 'AUTO';
+        newCatAccSel.innerHTML = `<option value="AUTO">Automática (Según prioridad)</option>` +
+            CUENTAS_SISTEMA_TOTAL.map(acc => `<option value="${escapeHTML(acc)}">${escapeHTML(acc)}</option>`).join('');
+        newCatAccSel.value = Array.from(newCatAccSel.options).some(o => o.value === prevVal) ? prevVal : 'AUTO';
+    }
+
+    if (listEl) {
+        listEl.innerHTML = cfg.priorityOrder.map((acc, idx) => {
+            const isGal = (acc === 'Galicia');
+            const badge = isGal
+                ? `<span class="funding-role-tag">Solo categorías habilitadas / tarjeta Galicia</span>`
+                : `<span class="funding-role-tag">Prioridad #${idx + 1}</span>`;
+            return `
+                <div class="funding-priority-row" data-acc="${escapeHTML(acc)}">
+                    <div class="funding-priority-left">
+                        <span class="funding-rank-num">${idx + 1}</span>
+                        <span class="funding-acc-name">${escapeHTML(acc)}</span>
+                        ${badge}
+                    </div>
+                    <div class="funding-priority-actions">
+                        <button type="button" class="btn-zoom-action btn-prio-up" data-idx="${idx}" title="Subir prioridad" ${idx === 0 ? 'disabled' : ''}><i class="fa-solid fa-chevron-up"></i></button>
+                        <button type="button" class="btn-zoom-action btn-prio-down" data-idx="${idx}" title="Bajar prioridad" ${idx === cfg.priorityOrder.length - 1 ? 'disabled' : ''}><i class="fa-solid fa-chevron-down"></i></button>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    if (tbodyEl) {
+        const cats = [...(state.misCategoriasUnificadas || [])]
+            .filter(c => c !== 'Ajuste Técnico Saldos')
+            .sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' }));
+
+        tbodyEl.innerHTML = cats.map(cat => {
+            const r = cfg.categoryRules[cat] || { assignedAccount: 'AUTO', allowGalicia: false };
+            const isCardCat = CUENTAS_TARJETAS.includes(cat);
+            const accOptions = [`<option value="AUTO" ${r.assignedAccount === 'AUTO' ? 'selected' : ''}>Automática (Según prioridad)</option>`]
+                .concat(CUENTAS_SISTEMA_TOTAL.map(acc => `<option value="${escapeHTML(acc)}" ${r.assignedAccount === acc ? 'selected' : ''}>${escapeHTML(acc)}</option>`))
+                .join('');
+
+            return `
+                <tr data-cat-rule="${escapeHTML(cat)}">
+                    <td style="font-weight: 600;">${escapeHTML(cat)}</td>
+                    <td>
+                        <select class="funding-cat-acc-select" data-cat="${escapeHTML(cat)}" ${isCardCat ? 'title="Tarjeta vinculada a su cuenta correspondiente"' : ''}>
+                            ${accOptions}
+                        </select>
+                    </td>
+                    <td style="text-align: center;">
+                        <input type="checkbox" class="funding-cat-gal-check" data-cat="${escapeHTML(cat)}" ${r.allowGalicia ? 'checked' : ''} style="width: 17px; height: 17px; cursor: pointer; accent-color: var(--primary);">
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    }
+}
+
+function renderGastoFundingRecommendation(catGastosMap = {}) {
+    const box = document.getElementById('funding-recommendation-box');
+    const tipoEl = document.getElementById('uni-tipo');
+    if (!box) return;
+
+    const opType = tipoEl ? tipoEl.value : 'GASTO';
+    if (opType !== 'GASTO') {
+        box.style.display = 'none';
+        box.innerHTML = '';
+        return;
+    }
+
+    const catVal = document.getElementById('uni-categoria')?.value || '';
+    const montoVal = parseFloat(document.getElementById('uni-monto')?.value) || 0;
+    const monedaVal = document.getElementById('uni-moneda')?.value || 'ARS';
+    const origenEl = document.getElementById('uni-origen');
+    const selectedAcc = origenEl ? origenEl.value : '';
+
+    const cfg = getEffectiveFundingConfig();
+    const rec = recommendPaymentSource({
+        categoryName: catVal,
+        amount: montoVal,
+        currency: monedaVal,
+        selectedAccount: selectedAcc,
+        accounts: CUENTAS_OPERATIVAS,
+        balancesARS: state.currentAccountBalancesARS,
+        balancesUSD: state.currentAccountBalancesUSD,
+        budgets: state.globalBudgetData,
+        catGastosMap,
+        fundingConfig: cfg,
+        cardAccounts: CUENTAS_TARJETAS,
+        fxRate: TIPO_CAMBIO_PRESUPUESTO
+    });
+
+    const altButtonsHTML = (rec.alternatives || []).map(alt => {
+        const freeRounded = Math.round(alt.freeARS).toLocaleString('es-AR');
+        return `<button type="button" class="funding-alt-chip" data-pick-acc="${escapeHTML(alt.account)}" title="${escapeHTML(alt.summary)}">${escapeHTML(alt.account)} ($${freeRounded} libre)</button>`;
+    }).join('');
+
+    const recFreeRounded = Math.round(rec.proj.freeTotalARS[rec.recommendedAccount] || 0).toLocaleString('es-AR');
+    const recCurrRounded = Math.round(rec.proj.currentTotalARS[rec.recommendedAccount] || 0).toLocaleString('es-AR');
+
+    let shortfallBlock = '';
+    if (rec.deficitAccount && rec.shortfallARS > 0) {
+        shortfallBlock = `
+            <div class="funding-shortfall-note">
+                <span><i class="fa-solid fa-circle-exclamation"></i> <strong>${escapeHTML(rec.deficitAccount)}</strong> necesitará <strong>$${Math.round(rec.shortfallARS).toLocaleString('es-AR')}</strong> más para este gasto.</span>
+                <button type="button" class="btn-funding-transfer-link" id="btn-go-transfer-from-rec">Ir a Pase</button>
+            </div>
+        `;
+    }
+
+    let warningBlock = '';
+    if (rec.selectionWarning) {
+        warningBlock = `
+            <div class="funding-warning-note">
+                <i class="fa-solid fa-triangle-exclamation"></i> ${escapeHTML(rec.selectionWarning)}
+            </div>
+        `;
+    }
+
+    box.style.display = 'block';
+    box.innerHTML = `
+        <div class="funding-rec-top">
+            <span class="funding-rec-badge"><i class="fa-solid fa-lightbulb"></i> Sugerida: <strong>${escapeHTML(rec.recommendedAccount)}</strong></span>
+            <span class="funding-rec-balances">Libre tras plan: $${recFreeRounded} (Actual: $${recCurrRounded})</span>
+        </div>
+        <div class="funding-rec-reason">${escapeHTML(rec.reasonText)}</div>
+        ${altButtonsHTML ? `<div class="funding-alt-row"><span class="funding-alt-label">Alternativas:</span>${altButtonsHTML}</div>` : ''}
+        ${shortfallBlock}
+        ${warningBlock}
+    `;
+
+    box.querySelectorAll('[data-pick-acc]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const pick = btn.getAttribute('data-pick-acc');
+            if (origenEl && pick) {
+                origenEl.value = pick;
+                renderGastoFundingRecommendation(catGastosMap);
+            }
+        });
+    });
+
+    box.querySelector('#btn-go-transfer-from-rec')?.addEventListener('click', () => {
+        switchView('view-rapido', 'btn-nav-rapido');
+        window.UI.selectActionType('TRANSFERENCIA');
+    });
+}
+
+function renderMonthlyPaymentCoverageSuggestions(catGastosMap = {}) {
+    const listContainer = document.getElementById('payment-coverage-suggestions-list');
+    if (!listContainer) return;
+
+    const cfg = getEffectiveFundingConfig();
+    const suggestions = buildMonthlyPendingPaymentSuggestions({
+        budgets: state.globalBudgetData,
+        catGastosMap,
+        accounts: CUENTAS_OPERATIVAS,
+        balancesARS: state.currentAccountBalancesARS,
+        balancesUSD: state.currentAccountBalancesUSD,
+        fundingConfig: cfg,
+        cardAccounts: CUENTAS_TARJETAS,
+        fxRate: TIPO_CAMBIO_PRESUPUESTO
+    });
+
+    state.cachedPaymentSuggestions = suggestions;
+
+    if (!suggestions || suggestions.length === 0) {
+        listContainer.innerHTML = `<div style="font-size: 12px; color: var(--text-muted); padding: 8px 0;">Sin pagos pendientes por cubrir en el período seleccionado.</div>`;
+        return;
+    }
+
+    listContainer.innerHTML = suggestions.map(s => {
+        const isShort = s.statusType === 'shortfall';
+        const statusColor = isShort ? 'var(--warning)' : 'var(--primary)';
+        const statusIcon = isShort ? 'fa-triangle-exclamation' : 'fa-circle-check';
+        return `
+            <div class="coverage-suggestion-row ${isShort ? 'is-shortfall' : 'is-ok'}">
+                <div class="coverage-suggestion-main">
+                    <span class="coverage-cat-name">${escapeHTML(s.category)}</span>
+                    <span class="coverage-cat-amount">Falta: <strong>$${Math.round(s.falta).toLocaleString('es-AR')}</strong></span>
+                </div>
+                <div class="coverage-suggestion-sub">
+                    <span style="color: ${statusColor}; font-weight: 700;"><i class="fa-solid ${statusIcon}"></i> ${escapeHTML(s.suggestedAccount)}</span>
+                    <span>${escapeHTML(s.message)}</span>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
 function recalculateFinancialMetrics() {
     const selector = document.getElementById('global-month-selector');
     const activeMonth = selector ? selector.value : getLocalDateString().substring(0, 7);
@@ -700,6 +1018,8 @@ function recalculateFinancialMetrics() {
 
     renderBudgetExecutionSummary(categoriesMes);
     renderAccuracyTable(categoriesMes);
+    renderMonthlyPaymentCoverageSuggestions(catGastosMap);
+    renderGastoFundingRecommendation(catGastosMap);
     renderInteractiveChart(categoriesMes);
     buildHistoricalChartData();
     renderCategoryHistoryChart(state.selectedCategoryHistoryName, state.selectedCategoryHistoryRange);
@@ -1399,6 +1719,7 @@ async function loadUserDataFromDatabase() {
         state.globalTransData = allTrans;
         state.globalBudgetData = bMesRes.data || [];
         state.allBudgetDataHistorico = allBudgetsHist;
+        await loadFundingRulesFromSupabase();
         recalculateFinancialMetrics();
         applyFilters();
     } catch (err) {
@@ -2265,12 +2586,62 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    // CREACIÓN DE CATEGORÍA
+    // PRIORIDAD Y REGLAS DE ORIGEN DE FONDOS EN AJUSTES
+    document.getElementById('funding-priority-list')?.addEventListener('click', (e) => {
+        const upBtn = e.target.closest('.btn-prio-up');
+        const downBtn = e.target.closest('.btn-prio-down');
+        const btn = upBtn || downBtn;
+        if (!btn) return;
+        const idx = parseInt(btn.getAttribute('data-idx'), 10);
+        const cfg = getEffectiveFundingConfig();
+        const order = [...cfg.priorityOrder];
+        const targetIdx = upBtn ? idx - 1 : idx + 1;
+        if (idx < 0 || targetIdx < 0 || targetIdx >= order.length) return;
+        const tmp = order[idx];
+        order[idx] = order[targetIdx];
+        order[targetIdx] = tmp;
+        state.fundingRulesConfig = { ...cfg, priorityOrder: order };
+        renderFundingRulesSettingsUI();
+    });
+
+    document.getElementById('btn-save-funding-rules')?.addEventListener('click', async () => {
+        const cfg = getEffectiveFundingConfig();
+        const updatedCatRules = { ...cfg.categoryRules };
+        document.querySelectorAll('#funding-category-rules-tbody tr[data-cat-rule]').forEach(tr => {
+            const cat = tr.getAttribute('data-cat-rule');
+            const sel = tr.querySelector('.funding-cat-acc-select');
+            const chk = tr.querySelector('.funding-cat-gal-check');
+            if (cat && sel) {
+                const assigned = sel.value || 'AUTO';
+                const allowGal = Boolean(chk && chk.checked) || assigned === 'Galicia';
+                updatedCatRules[cat] = {
+                    assignedAccount: assigned,
+                    allowGalicia: allowGal
+                };
+            }
+        });
+        await saveFundingRulesConfig({
+            priorityOrder: cfg.priorityOrder,
+            categoryRules: updatedCatRules,
+            cardAccountMap: cfg.cardAccountMap
+        }, true);
+        recalculateFinancialMetrics();
+    });
+
+    ['uni-categoria', 'uni-monto', 'uni-moneda', 'uni-origen'].forEach(id => {
+        document.getElementById(id)?.addEventListener('change', () => renderGastoFundingRecommendation());
+        document.getElementById(id)?.addEventListener('input', () => renderGastoFundingRecommendation());
+    });
+
+    // CREACIÓN DE CATEGORÍA CON REGLA INICIAL
     document.getElementById('form-new-category')?.addEventListener('submit', async (e) => {
         e.preventDefault(); 
         const btnSubmit = document.getElementById('btn-new-cat-submit');
         const catName = document.getElementById('new-cat-name').value.trim(); 
         if (!catName) return;
+
+        const initAssigned = document.getElementById('new-cat-assigned-account')?.value || 'AUTO';
+        const initAllowGal = Boolean(document.getElementById('new-cat-allow-galicia')?.checked) || initAssigned === 'Galicia';
 
         if (btnSubmit) {
             btnSubmit.disabled = true;
@@ -2281,8 +2652,22 @@ document.addEventListener('DOMContentLoaded', () => {
             const { error } = await _supabase.from('user_categories').insert([{ user_id: state.currentUser.id, nombre_categoria: catName }]);
             if (error) throw error;
 
-            window.UI.showToast(`Categoría "${catName}" añadida`); 
+            const cfg = getEffectiveFundingConfig();
+            await saveFundingRulesConfig({
+                ...cfg,
+                categoryRules: {
+                    ...cfg.categoryRules,
+                    [catName]: {
+                        assignedAccount: initAssigned,
+                        allowGalicia: initAllowGal
+                    }
+                }
+            }, false);
+
+            window.UI.showToast(`Categoría "${catName}" añadida con su regla inicial`); 
             document.getElementById('new-cat-name').value = ""; 
+            const galChk = document.getElementById('new-cat-allow-galicia');
+            if (galChk) galChk.checked = false;
             await loadUserDataFromDatabase();
         } catch (err) {
             console.error("Error al crear categoría:", err);

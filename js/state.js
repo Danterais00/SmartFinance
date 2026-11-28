@@ -153,13 +153,23 @@ export const state = {
     editingTransactionId: null,
     selectedCategoryHistoryName: null,
     selectedCategoryHistoryRange: 6,
-    ragViewMode: localStorage.getItem('sf_rag_view_mode') || 'NATURALEZA'
+    ragViewMode: localStorage.getItem('sf_rag_view_mode') || 'NATURALEZA',
+    fundingRulesConfig: {
+        priorityOrder: ['Efectivo', 'Mercado Pago Dante', 'Mercado Pago Lore', 'Santander', 'Galicia'],
+        categoryRules: {},
+        cardAccountMap: {
+            'Tarjeta de Crédito Santander': 'Santander',
+            'Tarjeta de Crédito Galicia': 'Galicia',
+            'Tarjeta de Crédito Mercado Pago': 'Mercado Pago Dante'
+        }
+    },
+    cachedPaymentSuggestions: []
 };
 
 /**
  * Sanitiza cadenas de texto antes de inyectarlas en el DOM (Protección XSS)
  */
-export const APP_VERSION = '9.5';
+export const APP_VERSION = '9.6';
 
 export function withAssetVersion(assetPath) {
     if (!assetPath || typeof assetPath !== 'string') return assetPath;

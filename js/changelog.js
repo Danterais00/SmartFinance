@@ -5,6 +5,15 @@
 
 export const APP_CHANGELOG = [
     {
+        version: "v9.6",
+        fecha: "2026-11-28",
+        tipo: "RECOMENDACIÓN DE ORIGEN DE FONDOS Y REGLAS POR CUENTA/CATEGORÍA",
+        color: "var(--primary)",
+        icon: "fa-wallet",
+        archivos: ["sw.js", "index.html", "css/styles.css", "js/app.js", "js/changelog.js", "js/financeEngine.js", "js/state.js"],
+        descripcion: "Incorporación de reglas configurables en Ajustes (orden de prioridad de cuentas con Galicia reservada, cuenta asignada por categoría, regla inicial al crear categorías nuevas y sincronización en Supabase con respaldo local), sugerencias y alertas de saldo libre descontando lo planificado/pendiente al cargar gastos y cobertura de pagos pendientes en Presupuestos & RAG."
+    },
+    {
         version: "v9.5",
         fecha: "2026-11-26",
         tipo: "ESTANDARIZACIÓN DE VERSIÓN Y CACHÉ PWA",
@@ -74,7 +83,7 @@ export const APP_CHANGELOG = [
         color: "var(--primary)",
         icon: "fa-chart-line",
         archivos: ["sw.js", "index.html", "js/app.js", "js/changelog.js", "js/charts.js", "js/financeEngine.js", "js/pdfReport.js", "js/state.js", "js/statementImporter.js", "js/supabaseClient.js"],
-        descripcion: "Unificación de etiquetas de importación (?v=8.8) en los 8 módulos JavaScript para compartir una única instancia de estado en memoria (eliminando la pantalla vacía y valores en $0 en Gráficos Analíticos) y renderizado diferido con requestAnimationFrame al abrir la subpestaña de gráficos."
+        descripcion: "Unificación de etiquetas de importación (?v=9.6) en los 8 módulos JavaScript para compartir una única instancia de estado en memoria (eliminando la pantalla vacía y valores en $0 en Gráficos Analíticos) y renderizado diferido con requestAnimationFrame al abrir la subpestaña de gráficos."
     },
     {
         version: "v8.7",
@@ -119,7 +128,7 @@ export const APP_CHANGELOG = [
         color: "var(--primary)",
         icon: "fa-shield-halved",
         archivos: ["sw.js", "index.html", "js/app.js", "js/changelog.js", "js/charts.js", "js/financeEngine.js", "js/pdfReport.js", "js/state.js", "js/statementImporter.js", "js/supabaseClient.js"],
-        descripcion: "Remediación holística de hallazgos AUD-10 a AUD-18: unificación definitiva de 'Impuestos cuentas bancarias' y 'Otros' en cierre manual de tarjetas y catálogo; corrección de variable de desvío en Reporte PDF (v8.3); evaluación bimonetaria neta de deuda en tarjetas; paridad entre centro del gráfico Donut y tarjeta Liquidez Inmediata; filtrado de filas en $0,00 y soporte de reintegros impositivos en importador Excel; actualización visual inmediata en modo offline; selector de exclusión presupuestaria al editar gastos; y mejoras de accesibilidad y respaldo macro."
+        descripcion: "Remediación holística de hallazgos AUD-10 a AUD-18: unificación definitiva de 'Impuestos cuentas bancarias' y 'Otros' en cierre manual de tarjetas y catálogo; corrección de variable de desvío en Reporte PDF (v9.6); evaluación bimonetaria neta de deuda en tarjetas; paridad entre centro del gráfico Donut y tarjeta Liquidez Inmediata; filtrado de filas en $0,00 y soporte de reintegros impositivos en importador Excel; actualización visual inmediata en modo offline; selector de exclusión presupuestaria al editar gastos; y mejoras de accesibilidad y respaldo macro."
     },
     {
         version: "v8.2",
@@ -137,7 +146,7 @@ export const APP_CHANGELOG = [
         color: "var(--primary)",
         icon: "fa-file-pdf",
         archivos: ["js/pdfReport.js", "sw.js", "js/app.js", "js/charts.js", "js/financeEngine.js", "js/state.js", "js/statementImporter.js", "index.html"],
-        descripcion: "Sincronización unificada de módulos (?v=8.1) para eliminar el volcado en cero ($0) de activos, patrimonio e ingresos en el Reporte PDF. Colores dinámicos (rojo/gris/verde) para cifras deficitarias y pasivos, incorporación de la fila de Compromisos y Vencimientos en el Dictamen Pre-Flight, paridad con Presupuesto Planificado y pie de página con cotización Dólar MEP aplicada."
+        descripcion: "Sincronización unificada de módulos (?v=9.6) para eliminar el volcado en cero ($0) de activos, patrimonio e ingresos en el Reporte PDF. Colores dinámicos (rojo/gris/verde) para cifras deficitarias y pasivos, incorporación de la fila de Compromisos y Vencimientos en el Dictamen Pre-Flight, paridad con Presupuesto Planificado y pie de página con cotización Dólar MEP aplicada."
     },
     {
         version: "v8.0",

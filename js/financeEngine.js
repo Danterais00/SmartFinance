@@ -1,5 +1,5 @@
-import { state, CUENTAS_OPERATIVAS, CUENTAS_TARJETAS, resolveCategoryNature, getLocalDateString } from './state.js?v=9.5';
-import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.5';
+import { state, CUENTAS_OPERATIVAS, CUENTAS_TARJETAS, resolveCategoryNature, getLocalDateString } from './state.js?v=9.6';
+import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.6';
 
 /**
  * Generador estándar de UUID v4 compatible al 100% con el tipo de datos UUID de PostgreSQL.
@@ -181,6 +181,409 @@ export function evaluateCommitmentsAndAlerts({
         paidCommitments,
         statusMap
     };
+}
+
+/**
+ * Normaliza la configuración de reglas de origen de fondos (prioridad de cuentas y reglas por categoría)
+ * adaptándose dinámicamente a las cuentas y categorías existentes o recién creadas.
+ */
+export function normalizeFundingRulesConfig(rawConfig, accountsList = [], categoriesList = [], cardAccounts = []) {
+    const defaultOrder = ['Efectivo', 'Mercado Pago Dante', 'Mercado Pago Lore', 'Santander', 'Galicia'];
+    const allAccounts = [...new Set([...(accountsList || []), ...defaultOrder])];
+    const cfg = (rawConfig && typeof rawConfig === 'object') ? rawConfig : {};
+
+    let order = Array.isArray(cfg.priorityOrder) ? [...new Set(cfg.priorityOrder)] : [];
+    order = order.filter(acc => allAccounts.includes(acc));
+    allAccounts.forEach(acc => {
+        if (!order.includes(acc)) order.push(acc);
+    });
+
+    const defaultCardMap = {
+        'Tarjeta de Crédito Santander': 'Santander',
+        'Tarjeta de Crédito Galicia': 'Galicia',
+        'Tarjeta de Crédito Mercado Pago': 'Mercado Pago Dante'
+    };
+    const mergedCardMap = { ...defaultCardMap, ...(cfg.cardAccountMap || {}) };
+
+    const rawCatRules = (cfg.categoryRules && typeof cfg.categoryRules === 'object') ? cfg.categoryRules : {};
+    const categoryRules = {};
+
+    const ensureCatRule = (catName) => {
+        if (!catName) return;
+        const existing = rawCatRules[catName] || {};
+        const isCardCat = (cardAccounts || []).includes(catName) || Boolean(mergedCardMap[catName]);
+        const mappedCardAcc = mergedCardMap[catName] || '';
+
+        let assignedAccount = existing.assignedAccount || (isCardCat ? mappedCardAcc : 'AUTO');
+        if (assignedAccount !== 'AUTO' && !allAccounts.includes(assignedAccount)) {
+            assignedAccount = 'AUTO';
+        }
+
+        let allowGalicia = Boolean(existing.allowGalicia);
+        if (assignedAccount === 'Galicia' || catName.toLowerCase().includes('galicia')) {
+            allowGalicia = true;
+        }
+        if (existing.allowGalicia === undefined && !isCardCat) {
+            allowGalicia = false;
+        }
+
+        categoryRules[catName] = {
+            assignedAccount,
+            allowGalicia
+        };
+    };
+
+    (categoriesList || []).forEach(ensureCatRule);
+    Object.keys(rawCatRules).forEach(ensureCatRule);
+
+    return {
+        priorityOrder: order,
+        categoryRules,
+        cardAccountMap: mergedCardMap
+    };
+}
+
+/**
+ * Convierte un importe de una moneda dada ('ARS' o 'USD') a la moneda objetivo ('ARS' o 'USD')
+ * usando la cotización de referencia vigente.
+ */
+export function convertAmountBetweenCurrencies(amount, fromCurrency, toCurrency, fxRate = TIPO_CAMBIO_PRESUPUESTO) {
+    const val = parseFloat(amount) || 0;
+    const fx = (parseFloat(fxRate) > 0) ? parseFloat(fxRate) : TIPO_CAMBIO_PRESUPUESTO;
+    const src = (fromCurrency === 'USD') ? 'USD' : 'ARS';
+    const dst = (toCurrency === 'USD') ? 'USD' : 'ARS';
+    if (src === dst) return val;
+    if (src === 'USD' && dst === 'ARS') return val * fx;
+    return val / fx;
+}
+
+/**
+ * Calcula el saldo actual y el saldo libre estimado de cada cuenta operativa
+ * descontando lo planificado/pendiente del mes activo según prioridad y reglas de categoría.
+ */
+export function computeProjectedAccountLiquidity({
+    accounts = [],
+    balancesARS = {},
+    balancesUSD = {},
+    budgets = [],
+    catGastosMap = {},
+    fundingConfig = null,
+    cardAccounts = [],
+    fxRate = TIPO_CAMBIO_PRESUPUESTO
+}) {
+    const fx = (parseFloat(fxRate) > 0) ? parseFloat(fxRate) : TIPO_CAMBIO_PRESUPUESTO;
+    const normCfg = normalizeFundingRulesConfig(fundingConfig, accounts, (budgets || []).map(b => b.nombre), cardAccounts);
+    const priorityOrder = normCfg.priorityOrder;
+
+    const currentARS = {};
+    const currentUSD = {};
+    const currentTotalARS = {};
+    const freeTotalARS = {};
+    const reservedByCatARS = {};
+
+    (accounts || []).forEach(acc => {
+        const aARS = parseFloat(balancesARS[acc]) || 0;
+        const aUSD = parseFloat(balancesUSD[acc]) || 0;
+        currentARS[acc] = aARS;
+        currentUSD[acc] = aUSD;
+        const tot = aARS + (aUSD * fx);
+        currentTotalARS[acc] = tot;
+        freeTotalARS[acc] = tot;
+    });
+
+    const pendingItems = [];
+    (budgets || []).forEach(b => {
+        if (!b || !b.nombre || b.nombre === 'Ajuste Técnico Saldos') return;
+        const meta = parseFloat(b.presupuesto_mensual) || 0;
+        const gasto = parseFloat(catGastosMap[b.nombre]) || 0;
+        const remaining = Math.max(0, meta - gasto);
+        if (remaining > 0.01) {
+            const rule = normCfg.categoryRules[b.nombre] || { assignedAccount: 'AUTO', allowGalicia: false };
+            pendingItems.push({
+                category: b.nombre,
+                remainingARS: remaining,
+                rule
+            });
+        }
+    });
+
+    // Primero reservar categorías con cuenta asignada explícita
+    pendingItems.forEach(item => {
+        const targetAcc = item.rule.assignedAccount;
+        if (targetAcc && targetAcc !== 'AUTO' && freeTotalARS[targetAcc] !== undefined) {
+            const take = Math.min(Math.max(0, freeTotalARS[targetAcc]), item.remainingARS);
+            freeTotalARS[targetAcc] -= take;
+            reservedByCatARS[item.category] = (reservedByCatARS[item.category] || 0) + take;
+            item.unreservedARS = Math.max(0, item.remainingARS - take);
+        } else {
+            item.unreservedARS = item.remainingARS;
+        }
+    });
+
+    // Luego reservar lo pendiente de categorías automáticas siguiendo priorityOrder (respetando allowGalicia)
+    pendingItems.forEach(item => {
+        let needed = item.unreservedARS;
+        if (needed <= 0.01) return;
+
+        const eligibleOrder = priorityOrder.filter(acc => {
+            if (freeTotalARS[acc] === undefined) return false;
+            if (acc === 'Galicia' && !item.rule.allowGalicia) return false;
+            return true;
+        });
+
+        eligibleOrder.forEach(acc => {
+            if (needed <= 0.01) return;
+            const avail = Math.max(0, freeTotalARS[acc]);
+            if (avail > 0) {
+                const take = Math.min(avail, needed);
+                freeTotalARS[acc] -= take;
+                needed -= take;
+                reservedByCatARS[item.category] = (reservedByCatARS[item.category] || 0) + take;
+            }
+        });
+    });
+
+    return {
+        currentARS,
+        currentUSD,
+        currentTotalARS,
+        freeTotalARS,
+        reservedByCatARS,
+        priorityOrder,
+        categoryRules: normCfg.categoryRules,
+        cardAccountMap: normCfg.cardAccountMap,
+        fxRate: fx
+    };
+}
+
+/**
+ * Evalúa y recomienda desde qué cuenta conviene pagar un gasto dado (en ARS o USD),
+ * considerando reglas de categoría, prioridad de cuentas y saldo libre tras lo planificado/pendiente.
+ */
+export function recommendPaymentSource({
+    categoryName = '',
+    amount = 0,
+    currency = 'ARS',
+    selectedAccount = '',
+    accounts = [],
+    balancesARS = {},
+    balancesUSD = {},
+    budgets = [],
+    catGastosMap = {},
+    fundingConfig = null,
+    cardAccounts = [],
+    fxRate = TIPO_CAMBIO_PRESUPUESTO
+}) {
+    const fx = (parseFloat(fxRate) > 0) ? parseFloat(fxRate) : TIPO_CAMBIO_PRESUPUESTO;
+    const amtNum = Math.max(0, parseFloat(amount) || 0);
+    const reqARS = convertAmountBetweenCurrencies(amtNum, currency, 'ARS', fx);
+
+    const proj = computeProjectedAccountLiquidity({
+        accounts,
+        balancesARS,
+        balancesUSD,
+        budgets,
+        catGastosMap,
+        fundingConfig,
+        cardAccounts,
+        fxRate: fx
+    });
+
+    const rule = proj.categoryRules[categoryName] || { assignedAccount: 'AUTO', allowGalicia: false };
+    const isCardTarget = (cardAccounts || []).includes(rule.assignedAccount);
+
+    const formatAccountShort = (acc) => {
+        const curr = proj.currentTotalARS[acc] || 0;
+        const free = proj.freeTotalARS[acc] || 0;
+        const usd = proj.currentUSD[acc] || 0;
+        const usdPart = Math.abs(usd) >= 0.01 ? ` (incl. u$d ${usd.toFixed(2)})` : '';
+        return `${acc}: $${Math.round(free).toLocaleString('es-AR')} libre / $${Math.round(curr).toLocaleString('es-AR')} actual${usdPart}`;
+    };
+
+    const candidateAccounts = proj.priorityOrder.filter(acc => {
+        if (proj.freeTotalARS[acc] === undefined) return false;
+        if (rule.assignedAccount !== 'AUTO') {
+            if (acc === rule.assignedAccount) return true;
+            if (isCardTarget) return false;
+            if (acc === 'Galicia' && !rule.allowGalicia) return false;
+            return true;
+        }
+        if (acc === 'Galicia' && !rule.allowGalicia) return false;
+        return true;
+    });
+
+    let recommendedAccount = '';
+    let reasonText = '';
+    let deficitAccount = '';
+    let shortfallARS = 0;
+
+    if (rule.assignedAccount !== 'AUTO' && proj.freeTotalARS[rule.assignedAccount] !== undefined) {
+        const assignedFree = proj.freeTotalARS[rule.assignedAccount];
+        recommendedAccount = rule.assignedAccount;
+
+        if (reqARS > 0 && assignedFree < reqARS) {
+            deficitAccount = rule.assignedAccount;
+            shortfallARS = reqARS - assignedFree;
+            const altCovering = candidateAccounts.find(acc => acc !== rule.assignedAccount && (proj.freeTotalARS[acc] || 0) >= reqARS);
+            if (altCovering && !isCardTarget) {
+                reasonText = `${rule.assignedAccount} necesita $${Math.round(shortfallARS).toLocaleString('es-AR')} más (libre tras plan: $${Math.round(assignedFree).toLocaleString('es-AR')}). Conviene hacer pase o usar ${altCovering} ($${Math.round(proj.freeTotalARS[altCovering]).toLocaleString('es-AR')} libre).`;
+            } else {
+                reasonText = `Regla de "${categoryName}": corresponde ${rule.assignedAccount}, pero necesita $${Math.round(shortfallARS).toLocaleString('es-AR')} más (libre tras plan: $${Math.round(assignedFree).toLocaleString('es-AR')}). Podés hacer un pase previo entre cuentas.`;
+            }
+        } else {
+            reasonText = `Regla de "${categoryName}": corresponde ${rule.assignedAccount} ($${Math.round(assignedFree).toLocaleString('es-AR')} libre tras plan del mes).`;
+        }
+    } else {
+        const covering = candidateAccounts.find(acc => (proj.freeTotalARS[acc] || 0) >= reqARS && reqARS > 0);
+        if (covering) {
+            recommendedAccount = covering;
+            reasonText = `Sugerida por prioridad y saldo libre tras plan del mes ($${Math.round(proj.freeTotalARS[covering]).toLocaleString('es-AR')} disponible).`;
+        } else if (candidateAccounts.length > 0) {
+            const bestAcc = [...candidateAccounts].sort((a, b) => (proj.freeTotalARS[b] || 0) - (proj.freeTotalARS[a] || 0))[0];
+            recommendedAccount = bestAcc;
+            const bestFree = proj.freeTotalARS[bestAcc] || 0;
+            if (reqARS > 0) {
+                deficitAccount = bestAcc;
+                shortfallARS = Math.max(0, reqARS - bestFree);
+                reasonText = `Ninguna cuenta habilitada cubre los $${Math.round(reqARS).toLocaleString('es-AR')} con saldo libre; ${bestAcc} tiene $${Math.round(bestFree).toLocaleString('es-AR')} libre (faltarían $${Math.round(shortfallARS).toLocaleString('es-AR')}).`;
+            } else {
+                reasonText = `Primera opción según prioridad y saldo libre tras plan del mes ($${Math.round(bestFree).toLocaleString('es-AR')} libre).`;
+            }
+        } else {
+            recommendedAccount = proj.priorityOrder[0] || 'Efectivo';
+            reasonText = `Sin cuentas habilitadas con saldo libre; revisá las reglas en Ajustes.`;
+        }
+    }
+
+    const alternatives = candidateAccounts
+        .filter(acc => acc !== recommendedAccount)
+        .slice(0, 3)
+        .map(acc => ({
+            account: acc,
+            freeARS: proj.freeTotalARS[acc] || 0,
+            currentARS: proj.currentTotalARS[acc] || 0,
+            currentUSD: proj.currentUSD[acc] || 0,
+            summary: formatAccountShort(acc)
+        }));
+
+    let selectionWarning = '';
+    if (selectedAccount && proj.freeTotalARS[selectedAccount] !== undefined) {
+        const selFree = proj.freeTotalARS[selectedAccount];
+        if (selectedAccount === 'Galicia' && !rule.allowGalicia && rule.assignedAccount !== 'Galicia') {
+            selectionWarning = `Galicia no está habilitada para "${categoryName}". Podés continuar igual o hacer un pase previo desde otra cuenta.`;
+        } else if (rule.assignedAccount !== 'AUTO' && selectedAccount !== rule.assignedAccount) {
+            selectionWarning = `La regla de "${categoryName}" indica ${rule.assignedAccount}. Podés continuar con ${selectedAccount} si lo necesitás.`;
+        } else if (reqARS > 0 && selFree < reqARS) {
+            const faltanteSel = reqARS - selFree;
+            selectionWarning = `${selectedAccount} necesita $${Math.round(faltanteSel).toLocaleString('es-AR')} más para cubrir este gasto (saldo libre tras plan: $${Math.round(selFree).toLocaleString('es-AR')}). Podés hacer un pase entre cuentas antes de continuar.`;
+        }
+    }
+
+    return {
+        recommendedAccount,
+        reasonText,
+        deficitAccount,
+        shortfallARS,
+        alternatives,
+        selectionWarning,
+        reqARS,
+        proj
+    };
+}
+
+/**
+ * Genera las recomendaciones para los pagos/presupuestos pendientes del mes activo
+ * descontando lo ya ejecutado y lo ya reservado por prioridad.
+ */
+export function buildMonthlyPendingPaymentSuggestions({
+    budgets = [],
+    catGastosMap = {},
+    accounts = [],
+    balancesARS = {},
+    balancesUSD = {},
+    fundingConfig = null,
+    cardAccounts = [],
+    fxRate = TIPO_CAMBIO_PRESUPUESTO
+}) {
+    const fx = (parseFloat(fxRate) > 0) ? parseFloat(fxRate) : TIPO_CAMBIO_PRESUPUESTO;
+    const normCfg = normalizeFundingRulesConfig(fundingConfig, accounts, (budgets || []).map(b => b.nombre), cardAccounts);
+    const priorityOrder = normCfg.priorityOrder;
+
+    const remainingFree = {};
+    (accounts || []).forEach(acc => {
+        remainingFree[acc] = (parseFloat(balancesARS[acc]) || 0) + ((parseFloat(balancesUSD[acc]) || 0) * fx);
+    });
+
+    const pendingCats = (budgets || [])
+        .filter(b => b && b.nombre && b.nombre !== 'Ajuste Técnico Saldos')
+        .map(b => {
+            const meta = parseFloat(b.presupuesto_mensual) || 0;
+            const gasto = parseFloat(catGastosMap[b.nombre]) || 0;
+            const falta = Math.max(0, meta - gasto);
+            const rule = normCfg.categoryRules[b.nombre] || { assignedAccount: 'AUTO', allowGalicia: false };
+            return {
+                category: b.nombre,
+                meta,
+                gasto,
+                falta,
+                fechaVenc: b.fecha_vencimiento || null,
+                rule
+            };
+        })
+        .filter(item => item.falta > 0.01);
+
+    // Ordenar primero los que tienen cuenta fija y luego por mayor monto pendiente
+    pendingCats.sort((a, b) => {
+        const aFixed = a.rule.assignedAccount !== 'AUTO' ? 0 : 1;
+        const bFixed = b.rule.assignedAccount !== 'AUTO' ? 0 : 1;
+        if (aFixed !== bFixed) return aFixed - bFixed;
+        return b.falta - a.falta;
+    });
+
+    return pendingCats.map(item => {
+        let suggestedAccount = '';
+        let statusType = 'ok';
+        let message = '';
+
+        if (item.rule.assignedAccount !== 'AUTO' && remainingFree[item.rule.assignedAccount] !== undefined) {
+            suggestedAccount = item.rule.assignedAccount;
+            const avail = remainingFree[suggestedAccount];
+            if (avail >= item.falta) {
+                remainingFree[suggestedAccount] -= item.falta;
+                statusType = 'ok';
+                message = `Cubierto en ${suggestedAccount} (libre estimado: $${Math.round(avail).toLocaleString('es-AR')}).`;
+            } else {
+                const shortfall = item.falta - avail;
+                remainingFree[suggestedAccount] = Math.max(0, avail - item.falta);
+                statusType = 'shortfall';
+                message = `${suggestedAccount} necesitará $${Math.round(shortfall).toLocaleString('es-AR')} más (disponible: $${Math.round(Math.max(0, avail)).toLocaleString('es-AR')}). Conviene hacer pase previo.`;
+            }
+        } else {
+            const allowed = priorityOrder.filter(acc => remainingFree[acc] !== undefined && (acc !== 'Galicia' || item.rule.allowGalicia));
+            const fullCover = allowed.find(acc => remainingFree[acc] >= item.falta);
+            if (fullCover) {
+                suggestedAccount = fullCover;
+                remainingFree[fullCover] -= item.falta;
+                statusType = 'ok';
+                message = `Sugerido ${fullCover} por prioridad (libre estimado: $${Math.round(remainingFree[fullCover] + item.falta).toLocaleString('es-AR')}).`;
+            } else {
+                const bestAcc = allowed.sort((a, b) => remainingFree[b] - remainingFree[a])[0] || priorityOrder[0] || 'Efectivo';
+                suggestedAccount = bestAcc;
+                const avail = Math.max(0, remainingFree[bestAcc] || 0);
+                const shortfall = Math.max(0, item.falta - avail);
+                remainingFree[bestAcc] = 0;
+                statusType = 'shortfall';
+                message = `${bestAcc} necesitará $${Math.round(shortfall).toLocaleString('es-AR')} más para este pago (disponible: $${Math.round(avail).toLocaleString('es-AR')}).`;
+            }
+        }
+
+        return {
+            ...item,
+            suggestedAccount,
+            statusType,
+            message
+        };
+    });
 }
 
 export function generateUUID() {
