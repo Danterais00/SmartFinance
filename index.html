@@ -544,6 +544,15 @@
 
         <!-- VISTA 5: CONFIGURACIÓN Y AUDITORÍA -->
         <main class="view-container" id="view-config">
+            <div class="subtabs-nav config-subtabs-nav">
+                <button type="button" class="subtab-link active" id="config-tab-btn-tarjetas"><i class="fa-solid fa-file-invoice-dollar"></i> Liquidación de tarjetas</button>
+                <button type="button" class="subtab-link" id="config-tab-btn-ajustes"><i class="fa-solid fa-scale-balanced"></i> Ajustes técnicos</button>
+                <button type="button" class="subtab-link" id="config-tab-btn-categorias"><i class="fa-solid fa-folder-plus"></i> Crear categorías</button>
+                <button type="button" class="subtab-link" id="config-tab-btn-reglas"><i class="fa-solid fa-wallet"></i> Reglas</button>
+                <button type="button" class="subtab-link" id="config-tab-btn-historial"><i class="fa-solid fa-clock-rotate-left"></i> Historial</button>
+            </div>
+
+            <div class="config-subview-content active" id="config-subview-tarjetas">
             <div class="section-box">
                 <h3>Cierre y Liquidación de Resumen de Tarjetas</h3>
                 <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 15px;">Imputa en un solo paso los sellos, intereses y comisiones bancarias del resumen emitido antes de su pago.</p>
@@ -552,6 +561,9 @@
                 </button>
             </div>
 
+            </div>
+
+            <div class="config-subview-content" id="config-subview-ajustes">
             <div class="section-box">
                 <h3>Ajuste Técnico y Reconciliación de Saldos</h3>
                 <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 15px;">Cuadra diferencias físicas de caja o comisiones bancarias sin distorsionar el presupuesto.</p>
@@ -590,7 +602,10 @@
                 </form>
             </div>
 
-            <div class="section-box" style="margin-top: 20px;">
+            </div>
+
+            <div class="config-subview-content" id="config-subview-categorias">
+            <div class="section-box">
                 <h3>Crear Nueva Categoría Maestra</h3>
                 <form id="form-new-category" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)) auto; gap: 12px; align-items: end;">
                     <div class="input-group" style="margin: 0;">
@@ -609,7 +624,10 @@
                 </form>
             </div>
 
-            <div class="section-box" id="funding-rules-config-box" style="margin-top: 20px;">
+            </div>
+
+            <div class="config-subview-content" id="config-subview-reglas">
+            <div class="section-box" id="funding-rules-config-box">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 8px;">
                     <h3 style="margin: 0;">Reglas de Origen de Fondos y Prioridad</h3>
                     <button type="button" class="btn btn-sm" id="btn-save-funding-rules" style="background: var(--primary); font-weight: 700;">
@@ -652,8 +670,11 @@ create policy "user_funding_rules_owner" on public.user_funding_rules
                 </details>
             </div>
 
+            </div>
+
+            <div class="config-subview-content" id="config-subview-historial">
             <!-- TABLA DE AUDITORÍA Y CHANGELOG -->
-            <div class="section-box" style="margin-top: 20px;">
+            <div class="section-box">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
                     <h3>Historial de Versiones &amp; Auditoría de Cambios</h3>
                     <span style="font-size: 10px; background: var(--bg-input); padding: 4px 8px; border-radius: 6px; border: 1px solid var(--border-color); color: var(--text-muted); font-weight: 600;"><i class="fa-solid fa-code-commit"></i> PWA CHANGELOG</span>
@@ -676,6 +697,8 @@ create policy "user_funding_rules_owner" on public.user_funding_rules
                 </div>
             </div>
         </main>
+
+            </div>
 
         <!-- Barra Inferior de Navegación PWA -->
         <nav class="mobile-tab-bar">
