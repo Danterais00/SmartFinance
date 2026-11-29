@@ -209,35 +209,43 @@
                         </div>
                     </div>
 
-                    <div class="input-group">
-                        <label>Importe</label>
-                        <input type="number" step="0.01" min="0.01" id="uni-monto" placeholder="0.00" required>
-                    </div>
+                    <div class="cargar-main-split" id="cargar-main-split-row">
+                        <div class="cargar-fields-col">
+                            <div class="input-group" id="box-uni-monto">
+                                <label>Importe</label>
+                                <input type="number" step="0.01" min="0.01" id="uni-monto" placeholder="0.00" required>
+                            </div>
 
-                    <div class="input-group" id="box-uni-monto-destino" style="display: none;">
-                        <label>Importe Equivalente Recibido</label>
-                        <input type="number" step="0.01" min="0.01" id="uni-monto-destino" placeholder="0.00">
-                    </div>
+                            <div class="input-group" id="box-uni-monto-destino" style="display: none;">
+                                <label>Importe Equivalente Recibido</label>
+                                <input type="number" step="0.01" min="0.01" id="uni-monto-destino" placeholder="0.00">
+                            </div>
 
-                    <div class="input-group">
-                        <label>Concepto / Detalle Memo</label>
-                        <input type="text" id="uni-concepto" placeholder="Ej: Compra Coto, Nafta YPF, Pago resumen..." required>
-                    </div>
+                            <div class="input-group" id="box-uni-concepto">
+                                <label>Concepto / Detalle Memo</label>
+                                <input type="text" id="uni-concepto" placeholder="Ej: Compra Coto, Nafta YPF, Pago resumen..." required>
+                            </div>
+                        </div>
 
-                    <div class="input-group">
-                        <label id="lbl-uni-origen">Cuenta Débito / Origen</label>
-                        <select id="uni-origen" required></select>
-                        <div id="funding-recommendation-box" class="funding-rec-box" style="display: none;"></div>
-                    </div>
-
-                    <div class="input-group" id="box-uni-destino" style="display: none;">
-                        <label>Cuenta Destino / Receptora</label>
-                        <select id="uni-destino"></select>
+                        <div class="cargar-suggestions-col" id="box-uni-sugerencias">
+                            <label>Sugerencias</label>
+                            <div id="funding-recommendation-box" class="funding-rec-box" style="display: none;"></div>
+                        </div>
                     </div>
 
                     <div class="input-group" id="box-uni-categoria">
                         <label>Categoría Presupuestaria</label>
                         <select id="uni-categoria"></select>
+                    </div>
+
+                    <div class="input-group">
+                        <label id="lbl-uni-origen">Cuenta Débito / Origen</label>
+                        <select id="uni-origen" required></select>
+                    </div>
+
+                    <div class="input-group" id="box-uni-destino" style="display: none;">
+                        <label>Cuenta Destino / Receptora</label>
+                        <select id="uni-destino"></select>
                     </div>
 
                     <div class="input-group" id="box-uni-devengamiento" style="display: none;">
