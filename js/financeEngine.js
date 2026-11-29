@@ -397,7 +397,7 @@ export function recommendPaymentSource({
         const free = proj.freeTotalARS[acc] || 0;
         const usd = proj.currentUSD[acc] || 0;
         const usdPart = Math.abs(usd) >= 0.01 ? ` (incl. u$d ${usd.toFixed(2)})` : '';
-        return `${acc}: $${Math.round(free).toLocaleString('es-AR')} libre / $${Math.round(curr).toLocaleString('es-AR')} actual${usdPart}`;
+        return `${acc}: $${Math.round(curr).toLocaleString('es-AR')} actual / $${Math.round(free).toLocaleString('es-AR')} libre${usdPart}`;
     };
 
     const candidateAccounts = proj.priorityOrder.filter(acc => {
@@ -414,49 +414,35 @@ export function recommendPaymentSource({
 
     let recommendedAccount = '';
     let reasonText = '';
-    let deficitAccount = '';
-    let shortfallARS = 0;
 
     if (rule.assignedAccount !== 'AUTO' && proj.freeTotalARS[rule.assignedAccount] !== undefined) {
-        const assignedFree = proj.freeTotalARS[rule.assignedAccount];
         recommendedAccount = rule.assignedAccount;
-
-        if (reqARS > 0 && assignedFree < reqARS) {
-            deficitAccount = rule.assignedAccount;
-            shortfallARS = reqARS - assignedFree;
-            const altCovering = candidateAccounts.find(acc => acc !== rule.assignedAccount && (proj.freeTotalARS[acc] || 0) >= reqARS);
-            if (altCovering && !isCardTarget) {
-                reasonText = `${rule.assignedAccount} necesita $${Math.round(shortfallARS).toLocaleString('es-AR')} más (libre tras plan: $${Math.round(assignedFree).toLocaleString('es-AR')}). Conviene hacer pase o usar ${altCovering} ($${Math.round(proj.freeTotalARS[altCovering]).toLocaleString('es-AR')} libre).`;
-            } else {
-                reasonText = `Regla de "${categoryName}": corresponde ${rule.assignedAccount}, pero necesita $${Math.round(shortfallARS).toLocaleString('es-AR')} más (libre tras plan: $${Math.round(assignedFree).toLocaleString('es-AR')}). Podés hacer un pase previo entre cuentas.`;
-            }
-        } else {
-            reasonText = `Regla de "${categoryName}": corresponde ${rule.assignedAccount} ($${Math.round(assignedFree).toLocaleString('es-AR')} libre tras plan del mes).`;
-        }
+        const assignedFree = proj.freeTotalARS[rule.assignedAccount];
+        reasonText = `Cuenta asignada a la categoría ($${Math.round(assignedFree).toLocaleString('es-AR')} libre tras plan del mes).`;
     } else {
         const covering = candidateAccounts.find(acc => (proj.freeTotalARS[acc] || 0) >= reqARS && reqARS > 0);
         if (covering) {
             recommendedAccount = covering;
-            reasonText = `Sugerida por prioridad y saldo libre tras plan del mes ($${Math.round(proj.freeTotalARS[covering]).toLocaleString('es-AR')} disponible).`;
+            reasonText = `Prioridad y saldo libre tras plan del mes ($${Math.round(proj.freeTotalARS[covering]).toLocaleString('es-AR')} libre).`;
         } else if (candidateAccounts.length > 0) {
-            const bestAcc = [...candidateAccounts].sort((a, b) => (proj.freeTotalARS[b] || 0) - (proj.freeTotalARS[a] || 0))[0];
-            recommendedAccount = bestAcc;
-            const bestFree = proj.freeTotalARS[bestAcc] || 0;
-            if (reqARS > 0) {
-                deficitAccount = bestAcc;
-                shortfallARS = Math.max(0, reqARS - bestFree);
-                reasonText = `Ninguna cuenta habilitada cubre los $${Math.round(reqARS).toLocaleString('es-AR')} con saldo libre; ${bestAcc} tiene $${Math.round(bestFree).toLocaleString('es-AR')} libre (faltarían $${Math.round(shortfallARS).toLocaleString('es-AR')}).`;
-            } else {
-                reasonText = `Primera opción según prioridad y saldo libre tras plan del mes ($${Math.round(bestFree).toLocaleString('es-AR')} libre).`;
-            }
+            const withPositiveActual = candidateAccounts.find(acc => (proj.currentTotalARS[acc] || 0) > 0);
+            recommendedAccount = withPositiveActual || candidateAccounts[0];
+            const bestFree = proj.freeTotalARS[recommendedAccount] || 0;
+            reasonText = `Orden de prioridad con saldo libre tras plan del mes ($${Math.round(bestFree).toLocaleString('es-AR')} libre).`;
         } else {
             recommendedAccount = proj.priorityOrder[0] || 'Efectivo';
-            reasonText = `Sin cuentas habilitadas con saldo libre; revisá las reglas en Ajustes.`;
+            reasonText = `Orden de prioridad configurado en Ajustes.`;
         }
     }
 
-    const alternatives = candidateAccounts
-        .filter(acc => acc !== recommendedAccount)
+    // Alternativas: cuentas con saldo actual positivo (incluyendo equivalencia USD), sin filtrar por presupuesto ni exigir cubrir el total
+    const alternatives = proj.priorityOrder
+        .filter(acc => {
+            if (proj.currentTotalARS[acc] === undefined) return false;
+            if (acc === recommendedAccount) return false;
+            if (acc === 'Galicia' && !rule.allowGalicia && rule.assignedAccount !== 'Galicia') return false;
+            return (proj.currentTotalARS[acc] || 0) > 0;
+        })
         .slice(0, 3)
         .map(acc => ({
             account: acc,
@@ -468,22 +454,16 @@ export function recommendPaymentSource({
 
     let selectionWarning = '';
     if (selectedAccount && proj.freeTotalARS[selectedAccount] !== undefined) {
-        const selFree = proj.freeTotalARS[selectedAccount];
         if (selectedAccount === 'Galicia' && !rule.allowGalicia && rule.assignedAccount !== 'Galicia') {
-            selectionWarning = `Galicia no está habilitada para "${categoryName}". Podés continuar igual o hacer un pase previo desde otra cuenta.`;
+            selectionWarning = `Galicia está reservada y no habilitada para "${categoryName}". Podés continuar igual.`;
         } else if (rule.assignedAccount !== 'AUTO' && selectedAccount !== rule.assignedAccount) {
-            selectionWarning = `La regla de "${categoryName}" indica ${rule.assignedAccount}. Podés continuar con ${selectedAccount} si lo necesitás.`;
-        } else if (reqARS > 0 && selFree < reqARS) {
-            const faltanteSel = reqARS - selFree;
-            selectionWarning = `${selectedAccount} necesita $${Math.round(faltanteSel).toLocaleString('es-AR')} más para cubrir este gasto (saldo libre tras plan: $${Math.round(selFree).toLocaleString('es-AR')}). Podés hacer un pase entre cuentas antes de continuar.`;
+            selectionWarning = `La categoría tiene asignada ${rule.assignedAccount}. Podés continuar igual.`;
         }
     }
 
     return {
         recommendedAccount,
         reasonText,
-        deficitAccount,
-        shortfallARS,
         alternatives,
         selectionWarning,
         reqARS,

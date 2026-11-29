@@ -691,6 +691,8 @@ function renderFundingRulesSettingsUI() {
 
 function renderGastoFundingRecommendation(catGastosMap = {}) {
     const box = document.getElementById('funding-recommendation-box');
+    const sugCol = document.getElementById('box-uni-sugerencias');
+    const splitRow = document.getElementById('cargar-main-split-row');
     const tipoEl = document.getElementById('uni-tipo');
     if (!box) return;
 
@@ -698,6 +700,8 @@ function renderGastoFundingRecommendation(catGastosMap = {}) {
     if (opType !== 'GASTO') {
         box.style.display = 'none';
         box.innerHTML = '';
+        if (sugCol) sugCol.classList.remove('has-active-rec');
+        if (splitRow) splitRow.classList.remove('has-side-rec');
         return;
     }
 
@@ -724,22 +728,12 @@ function renderGastoFundingRecommendation(catGastosMap = {}) {
     });
 
     const altButtonsHTML = (rec.alternatives || []).map(alt => {
-        const freeRounded = Math.round(alt.freeARS).toLocaleString('es-AR');
-        return `<button type="button" class="funding-alt-chip" data-pick-acc="${escapeHTML(alt.account)}" title="${escapeHTML(alt.summary)}">${escapeHTML(alt.account)} ($${freeRounded} libre)</button>`;
+        const currRounded = Math.round(alt.currentARS).toLocaleString('es-AR');
+        return `<button type="button" class="funding-alt-chip" data-pick-acc="${escapeHTML(alt.account)}" title="${escapeHTML(alt.summary)}">${escapeHTML(alt.account)} ($${currRounded})</button>`;
     }).join('');
 
     const recFreeRounded = Math.round(rec.proj.freeTotalARS[rec.recommendedAccount] || 0).toLocaleString('es-AR');
     const recCurrRounded = Math.round(rec.proj.currentTotalARS[rec.recommendedAccount] || 0).toLocaleString('es-AR');
-
-    let shortfallBlock = '';
-    if (rec.deficitAccount && rec.shortfallARS > 0) {
-        shortfallBlock = `
-            <div class="funding-shortfall-note">
-                <span><i class="fa-solid fa-circle-exclamation"></i> <strong>${escapeHTML(rec.deficitAccount)}</strong> necesitará <strong>$${Math.round(rec.shortfallARS).toLocaleString('es-AR')}</strong> más para este gasto.</span>
-                <button type="button" class="btn-funding-transfer-link" id="btn-go-transfer-from-rec">Ir a Pase</button>
-            </div>
-        `;
-    }
 
     let warningBlock = '';
     if (rec.selectionWarning) {
@@ -750,15 +744,15 @@ function renderGastoFundingRecommendation(catGastosMap = {}) {
         `;
     }
 
-    box.style.display = 'block';
+    box.style.display = 'flex';
+    if (sugCol) sugCol.classList.add('has-active-rec');
+    if (splitRow) splitRow.classList.add('has-side-rec');
     box.innerHTML = `
         <div class="funding-rec-top">
             <span class="funding-rec-badge"><i class="fa-solid fa-lightbulb"></i> Sugerida: <strong>${escapeHTML(rec.recommendedAccount)}</strong></span>
             <span class="funding-rec-balances">Libre tras plan: $${recFreeRounded} (Actual: $${recCurrRounded})</span>
         </div>
-        <div class="funding-rec-reason">${escapeHTML(rec.reasonText)}</div>
-        ${altButtonsHTML ? `<div class="funding-alt-row"><span class="funding-alt-label">Alternativas:</span>${altButtonsHTML}</div>` : ''}
-        ${shortfallBlock}
+        ${altButtonsHTML ? `<div class="funding-alt-row"><span class="funding-alt-label">Alternativas:</span>${altButtonsHTML}</div>` : `<div class="funding-alt-label">Sin otras cuentas con saldo actual positivo.</div>`}
         ${warningBlock}
     `;
 
@@ -770,11 +764,6 @@ function renderGastoFundingRecommendation(catGastosMap = {}) {
                 renderGastoFundingRecommendation(catGastosMap);
             }
         });
-    });
-
-    box.querySelector('#btn-go-transfer-from-rec')?.addEventListener('click', () => {
-        switchView('view-rapido', 'btn-nav-rapido');
-        window.UI.selectActionType('TRANSFERENCIA');
     });
 }
 
