@@ -418,6 +418,13 @@ function switchSubTab(targetSubViewId, targetSubBtnId) {
     }
 }
 
+function switchConfigSubTab(targetConfigSubViewId, targetConfigBtnId) {
+    document.querySelectorAll('#view-config .config-subview-content').forEach(sv => sv.classList.remove('active'));
+    document.querySelectorAll('#view-config .config-subtabs-nav .subtab-link').forEach(btn => btn.classList.remove('active'));
+    document.getElementById(targetConfigSubViewId)?.classList.add('active');
+    document.getElementById(targetConfigBtnId)?.classList.add('active');
+}
+
 function initMonthSelector() {
     const selector = document.getElementById('global-month-selector');
     const importMonthSelector = document.getElementById('import-target-period');
@@ -1873,6 +1880,11 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('subtab-btn-presupuestos')?.addEventListener('click', () => switchSubTab('subview-presupuestos', 'subtab-btn-presupuestos'));
     document.getElementById('subtab-btn-historial')?.addEventListener('click', () => switchSubTab('subview-historial', 'subtab-btn-historial'));
     document.getElementById('subtab-btn-graficos')?.addEventListener('click', () => switchSubTab('subview-graficos', 'subtab-btn-graficos'));
+    document.getElementById('config-tab-btn-tarjetas')?.addEventListener('click', () => switchConfigSubTab('config-subview-tarjetas', 'config-tab-btn-tarjetas'));
+    document.getElementById('config-tab-btn-ajustes')?.addEventListener('click', () => switchConfigSubTab('config-subview-ajustes', 'config-tab-btn-ajustes'));
+    document.getElementById('config-tab-btn-categorias')?.addEventListener('click', () => switchConfigSubTab('config-subview-categorias', 'config-tab-btn-categorias'));
+    document.getElementById('config-tab-btn-reglas')?.addEventListener('click', () => switchConfigSubTab('config-subview-reglas', 'config-tab-btn-reglas'));
+    document.getElementById('config-tab-btn-historial')?.addEventListener('click', () => switchConfigSubTab('config-subview-historial', 'config-tab-btn-historial'));
     ['FIJO', 'ESENCIAL', 'DISCRECIONAL'].forEach(natKey => {
         const k = natKey.toLowerCase();
         document.getElementById(`btn-chart-scale-toggle-${k}`)?.addEventListener('click', () => toggleInteractiveScale(natKey));
