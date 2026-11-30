@@ -920,6 +920,10 @@ td:nth-child(3) { white-space: nowrap !important; }
     align-items: center;
     gap: 6px;
 }
+.funding-rec-badge.is-configured,
+.funding-rec-badge.is-configured i {
+    color: var(--primary);
+}
 .funding-rec-balances {
     font-size: 10.5px;
     color: var(--text-muted);
