@@ -452,20 +452,14 @@ export function recommendPaymentSource({
             summary: formatAccountShort(acc)
         }));
 
-    let selectionWarning = '';
-    if (selectedAccount && proj.freeTotalARS[selectedAccount] !== undefined) {
-        if (selectedAccount === 'Galicia' && !rule.allowGalicia && rule.assignedAccount !== 'Galicia') {
-            selectionWarning = `Galicia está reservada y no habilitada para "${categoryName}". Podés continuar igual.`;
-        } else if (rule.assignedAccount !== 'AUTO' && selectedAccount !== rule.assignedAccount) {
-            selectionWarning = `La categoría tiene asignada ${rule.assignedAccount}. Podés continuar igual.`;
-        }
-    }
+    const isConfiguredInSettings = (rule.assignedAccount && rule.assignedAccount !== 'AUTO');
 
     return {
         recommendedAccount,
+        isConfiguredInSettings,
         reasonText,
         alternatives,
-        selectionWarning,
+        selectionWarning: '',
         reqARS,
         proj
     };

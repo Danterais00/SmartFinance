@@ -742,25 +742,18 @@ function renderGastoFundingRecommendation(catGastosMap = {}) {
     const recFreeRounded = Math.round(rec.proj.freeTotalARS[rec.recommendedAccount] || 0).toLocaleString('es-AR');
     const recCurrRounded = Math.round(rec.proj.currentTotalARS[rec.recommendedAccount] || 0).toLocaleString('es-AR');
 
-    let warningBlock = '';
-    if (rec.selectionWarning) {
-        warningBlock = `
-            <div class="funding-warning-note">
-                <i class="fa-solid fa-triangle-exclamation"></i> ${escapeHTML(rec.selectionWarning)}
-            </div>
-        `;
-    }
+    const badgeClass = rec.isConfiguredInSettings ? 'funding-rec-badge is-configured' : 'funding-rec-badge';
+    const accNameStyle = rec.isConfiguredInSettings ? 'style="color: var(--primary);"' : '';
 
     box.style.display = 'flex';
     if (sugCol) sugCol.classList.add('has-active-rec');
     if (splitRow) splitRow.classList.add('has-side-rec');
     box.innerHTML = `
         <div class="funding-rec-top">
-            <span class="funding-rec-badge"><i class="fa-solid fa-lightbulb"></i> Sugerida: <strong>${escapeHTML(rec.recommendedAccount)}</strong></span>
+            <span class="${badgeClass}"><i class="fa-solid fa-lightbulb"></i> Sugerida: <strong ${accNameStyle}>${escapeHTML(rec.recommendedAccount)}</strong></span>
             <span class="funding-rec-balances">Libre tras plan: $${recFreeRounded} (Actual: $${recCurrRounded})</span>
         </div>
         ${altButtonsHTML ? `<div class="funding-alt-row"><span class="funding-alt-label">Alternativas:</span>${altButtonsHTML}</div>` : `<div class="funding-alt-label">Sin otras cuentas con saldo actual positivo.</div>`}
-        ${warningBlock}
     `;
 
     box.querySelectorAll('[data-pick-acc]').forEach(btn => {
