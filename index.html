@@ -618,20 +618,6 @@
                         </table>
                     </div>
                 </div>
-
-                <details style="margin-top: 12px; background: var(--bg-input); border: 1px solid var(--border-color); border-radius: 8px; padding: 10px 12px;">
-                    <summary style="cursor: pointer; font-size: 11.5px; font-weight: 700; color: var(--text-muted);">SQL de referencia para sincronizar en Supabase (tabla <code>user_monthly_reconciliations</code>)</summary>
-                    <pre style="margin-top: 8px; font-size: 11px; color: #e5e7eb; overflow-x: auto; white-space: pre-wrap;">create table if not exists public.user_monthly_reconciliations (
-  user_id uuid not null references auth.users(id) on delete cascade,
-  periodo text not null,
-  balances_json jsonb not null default '{}'::jsonb,
-  updated_at timestamptz default now(),
-  primary key (user_id, periodo)
-);
-alter table public.user_monthly_reconciliations enable row level security;
-create policy "user_monthly_reconciliations_owner" on public.user_monthly_reconciliations
-  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);</pre>
-                </details>
             </div>
 
             <div class="section-box">
@@ -726,18 +712,6 @@ create policy "user_monthly_reconciliations_owner" on public.user_monthly_reconc
                         </table>
                     </div>
                 </div>
-
-                <details style="margin-top: 12px; background: var(--bg-input); border: 1px solid var(--border-color); border-radius: 8px; padding: 10px 12px;">
-                    <summary style="cursor: pointer; font-size: 11.5px; font-weight: 700; color: var(--text-muted);">SQL de referencia para sincronizar en Supabase (tabla <code>user_funding_rules</code>)</summary>
-                    <pre style="margin-top: 8px; font-size: 11px; color: #e5e7eb; overflow-x: auto; white-space: pre-wrap;">create table if not exists public.user_funding_rules (
-  user_id uuid primary key references auth.users(id) on delete cascade,
-  rules_json jsonb not null default '{}'::jsonb,
-  updated_at timestamptz default now()
-);
-alter table public.user_funding_rules enable row level security;
-create policy "user_funding_rules_owner" on public.user_funding_rules
-  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);</pre>
-                </details>
             </div>
 
             </div>
