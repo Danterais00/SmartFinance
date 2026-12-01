@@ -1,5 +1,5 @@
-import { state, CUENTAS_OPERATIVAS, CUENTAS_COMITENTES, CUENTAS_TARJETAS, resolveCategoryNature, getLocalDateString } from './state.js?v=9.8';
-import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.8';
+import { state, CUENTAS_OPERATIVAS, CUENTAS_COMITENTES, CUENTAS_TARJETAS, resolveCategoryNature, getLocalDateString } from './state.js?v=9.9';
+import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.9';
 
 /**
  * Generador estándar de UUID v4 compatible al 100% con el tipo de datos UUID de PostgreSQL.
@@ -581,7 +581,7 @@ export function evaluateMonthlyReconciliation({
     const txList = Array.isArray(transactions) ? transactions : (state.globalTransData || []);
     const monthStr = activeMonth || state.currentMonthMetrics?.activeMonth || getLocalDateString().substring(0, 7);
 
-    // Acumular ajustes técnicos del mes (Opción A: manuales + automáticos) y rendimientos de cierre en inversiones
+    // Acumular únicamente ajustes automáticos de cierre (Opción B) y rendimientos de cierre en inversiones
     const opAdjMap = {};
     const invAdjMap = {};
     txList.forEach(t => {
@@ -591,7 +591,11 @@ export function evaluateMonthlyReconciliation({
         const rawMonto = parseFloat(t.monto) || 0;
         const signed = (t.tipo === 'ingreso') ? rawMonto : -rawMonto;
 
-        if (t.categoria === 'Ajuste Técnico Saldos') {
+        if (
+            t.categoria === 'Ajuste Técnico Saldos' &&
+            typeof t.descripcion === 'string' &&
+            t.descripcion.startsWith('Conciliación cierre')
+        ) {
             opAdjMap[key] = (opAdjMap[key] || 0) + signed;
         } else if (
             t.categoria === 'Rendimiento Inversiones' &&

@@ -172,7 +172,7 @@ export const state = {
 /**
  * Sanitiza cadenas de texto antes de inyectarlas en el DOM (Protección XSS)
  */
-export const APP_VERSION = '9.8';
+export const APP_VERSION = '9.9';
 
 export function withAssetVersion(assetPath) {
     if (!assetPath || typeof assetPath !== 'string') return assetPath;

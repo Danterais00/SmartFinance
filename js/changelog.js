@@ -5,6 +5,15 @@
 
 export const APP_CHANGELOG = [
     {
+        version: "v9.9",
+        fecha: "2026-12-01",
+        tipo: "CONCILIACIÓN PRE-AJUSTE DE CIERRE (OPCIÓN B)",
+        color: "var(--primary)",
+        icon: "fa-scale-balanced",
+        archivos: ["sw.js", "index.html", "js/changelog.js", "js/financeEngine.js", "js/state.js"],
+        descripcion: "Ajuste de criterio en la Conciliación de Saldos de Cierre (Opción B): la columna SmartFinance (Pre-Ajuste) descuenta únicamente los asientos automáticos generados al cierre ('Conciliación cierre ...'), preservando intactos los ajustes técnicos manuales registrados durante el mes, sin alterar ninguna otra vista ni cálculo."
+    },
+    {
         version: "v9.8",
         fecha: "2026-12-01",
         tipo: "AUDITORÍA PRE-AJUSTE EN CONCILIACIÓN Y REPORTE PDF",
