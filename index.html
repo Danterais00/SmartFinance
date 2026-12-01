@@ -36,10 +36,10 @@
     <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
 
     <!-- Hoja de Estilos con control de versión de caché -->
-    <link rel="stylesheet" href="css/styles.css?v=9.7">
+    <link rel="stylesheet" href="css/styles.css?v=9.8">
 
     <!-- Script Modular Orquestador -->
-    <script type="module" src="js/app.js?v=9.7"></script>
+    <script type="module" src="js/app.js?v=9.8"></script>
 </head>
 <body>
 
@@ -50,7 +50,7 @@
     <div id="login-screen">
         <div class="brand" style="margin-bottom: 24px;">
             <h1>Smart<span>Finance</span></h1>
-            <span class="app-ver-tag">PWA CONSOLE V9.7</span>
+            <span class="app-ver-tag">PWA CONSOLE V9.8</span>
         </div>
         <form id="form-auth-login">
             <div class="input-group">
@@ -590,10 +590,11 @@
                             <thead>
                                 <tr>
                                     <th>Cuenta</th>
-                                    <th style="text-align: right;">Saldo SmartFinance</th>
+                                    <th style="text-align: right;">SmartFinance (Pre-Ajuste)</th>
                                     <th style="text-align: right; width: 170px;">Saldo Real (Manual)</th>
                                     <th style="text-align: right;">Diferencia</th>
                                     <th style="text-align: center;">Estado</th>
+                                    <th style="text-align: center;">Cierre</th>
                                 </tr>
                             </thead>
                             <tbody id="recon-operational-tbody"></tbody>
@@ -608,10 +609,11 @@
                             <thead>
                                 <tr>
                                     <th>Plataforma</th>
-                                    <th style="text-align: right;">Saldo SmartFinance</th>
+                                    <th style="text-align: right;">SmartFinance (Pre-Ajuste)</th>
                                     <th style="text-align: right; width: 170px;">Saldo Real (Manual)</th>
                                     <th style="text-align: right;">Rendimiento Mes</th>
                                     <th style="text-align: center;">Resultado</th>
+                                    <th style="text-align: center;">Cierre</th>
                                 </tr>
                             </thead>
                             <tbody id="recon-investments-tbody"></tbody>
