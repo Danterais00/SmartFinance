@@ -1,5 +1,5 @@
-import { state, CUENTAS_OPERATIVAS, CUENTAS_COMITENTES, CUENTAS_TARJETAS, resolveCategoryNature, getLocalDateString } from './state.js?v=9.7';
-import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.7';
+import { state, CUENTAS_OPERATIVAS, CUENTAS_COMITENTES, CUENTAS_TARJETAS, resolveCategoryNature, getLocalDateString } from './state.js?v=9.8';
+import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.8';
 
 /**
  * Generador estándar de UUID v4 compatible al 100% con el tipo de datos UUID de PostgreSQL.
@@ -572,10 +572,35 @@ export function evaluateMonthlyReconciliation({
     operationalAccounts = CUENTAS_OPERATIVAS,
     investmentAccounts = CUENTAS_COMITENTES,
     totalGastosMes = 0,
-    fxRate = TIPO_CAMBIO_PRESUPUESTO
+    fxRate = TIPO_CAMBIO_PRESUPUESTO,
+    transactions = null,
+    activeMonth = ''
 } = {}) {
     const fx = (parseFloat(fxRate) > 0) ? parseFloat(fxRate) : TIPO_CAMBIO_PRESUPUESTO;
     const data = (reconData && typeof reconData === 'object') ? reconData : {};
+    const txList = Array.isArray(transactions) ? transactions : (state.globalTransData || []);
+    const monthStr = activeMonth || state.currentMonthMetrics?.activeMonth || getLocalDateString().substring(0, 7);
+
+    // Acumular ajustes técnicos del mes (Opción A: manuales + automáticos) y rendimientos de cierre en inversiones
+    const opAdjMap = {};
+    const invAdjMap = {};
+    txList.forEach(t => {
+        if (!t || !t.fecha || t.fecha.substring(0, 7) !== monthStr) return;
+        const cur = (t.moneda === 'USD') ? 'USD' : 'ARS';
+        const key = `${t.cuenta}__${cur}`;
+        const rawMonto = parseFloat(t.monto) || 0;
+        const signed = (t.tipo === 'ingreso') ? rawMonto : -rawMonto;
+
+        if (t.categoria === 'Ajuste Técnico Saldos') {
+            opAdjMap[key] = (opAdjMap[key] || 0) + signed;
+        } else if (
+            t.categoria === 'Rendimiento Inversiones' &&
+            typeof t.descripcion === 'string' &&
+            t.descripcion.startsWith('Rendimiento mensual cierre')
+        ) {
+            invAdjMap[key] = (invAdjMap[key] || 0) + signed;
+        }
+    });
 
     const operationalRows = [];
     const investmentRows = [];
@@ -595,33 +620,47 @@ export function evaluateMonthlyReconciliation({
     (operationalAccounts || []).forEach(acc => {
         ['ARS', 'USD'].forEach(cur => {
             const key = `${acc}__${cur}`;
-            const sfBal = cur === 'USD' ? (parseFloat(balancesUSD[acc]) || 0) : (parseFloat(balancesARS[acc]) || 0);
+            const sfBalPost = cur === 'USD' ? (parseFloat(balancesUSD[acc]) || 0) : (parseFloat(balancesARS[acc]) || 0);
+            const monthAdj = opAdjMap[key] || 0;
+            const sfBalPre = Number((sfBalPost - monthAdj).toFixed(2));
+
             const realVal = parseOptionalNum(data[key]);
             const hasReal = realVal !== null;
-            const diff = hasReal ? Number((realVal - sfBal).toFixed(2)) : 0;
+            const diff = hasReal ? Number((realVal - sfBalPre).toFixed(2)) : 0;
+            const pendingDiff = hasReal ? Number((realVal - sfBalPost).toFixed(2)) : 0;
             const diffEquivARS = cur === 'USD' ? diff * fx : diff;
 
             let status = 'Sin relevar';
+            let cierreStatus = '-';
             if (hasReal) {
                 opReconciledCount++;
                 totalAbsDiffOperativeARS += Math.abs(diffEquivARS);
                 totalNetDiffOperativeARS += diffEquivARS;
-                const tol = (acc === 'Efectivo') ? Math.max(500, Math.abs(sfBal) * 0.02) : Math.max(100, Math.abs(sfBal) * 0.005);
+                const tol = (acc === 'Efectivo') ? Math.max(500, Math.abs(sfBalPre) * 0.02) : Math.max(100, Math.abs(sfBalPre) * 0.005);
                 if (Math.abs(diff) < 0.01) status = 'Cuadrado';
                 else if (Math.abs(diffEquivARS) <= tol) status = 'Tolerable';
                 else status = 'Desvío';
+
+                if (Math.abs(pendingDiff) < 0.01) {
+                    cierreStatus = (Math.abs(diff) < 0.01) ? 'Cuadrado' : 'Ajustado';
+                } else {
+                    cierreStatus = 'Pendiente';
+                }
             }
 
             operationalRows.push({
                 key,
                 account: acc,
                 currency: cur,
-                sfBalance: sfBal,
+                sfBalance: sfBalPre,
+                sfBalancePost: sfBalPost,
                 realBalance: realVal,
                 hasReal,
                 diff,
+                pendingDiff,
                 diffEquivARS,
-                status
+                status,
+                cierreStatus
             });
         });
     });
@@ -629,31 +668,45 @@ export function evaluateMonthlyReconciliation({
     (investmentAccounts || []).forEach(acc => {
         ['ARS', 'USD'].forEach(cur => {
             const key = `${acc}__${cur}`;
-            const sfBal = cur === 'USD' ? (parseFloat(balancesUSD[acc]) || 0) : (parseFloat(balancesARS[acc]) || 0);
+            const sfBalPost = cur === 'USD' ? (parseFloat(balancesUSD[acc]) || 0) : (parseFloat(balancesARS[acc]) || 0);
+            const monthAdj = invAdjMap[key] || 0;
+            const sfBalPre = Number((sfBalPost - monthAdj).toFixed(2));
+
             const realVal = parseOptionalNum(data[key]);
             const hasReal = realVal !== null;
-            const diff = hasReal ? Number((realVal - sfBal).toFixed(2)) : 0;
+            const diff = hasReal ? Number((realVal - sfBalPre).toFixed(2)) : 0;
+            const pendingDiff = hasReal ? Number((realVal - sfBalPost).toFixed(2)) : 0;
             const diffEquivARS = cur === 'USD' ? diff * fx : diff;
 
             let status = 'Sin relevar';
+            let cierreStatus = '-';
             if (hasReal) {
                 invReconciledCount++;
                 totalInvReturnARS += diffEquivARS;
                 if (Math.abs(diff) < 0.01) status = 'Sin variación';
                 else if (diff > 0) status = 'Rendimiento +';
                 else status = 'Rendimiento -';
+
+                if (Math.abs(pendingDiff) < 0.01) {
+                    cierreStatus = (Math.abs(diff) < 0.01) ? 'Sin variación' : 'Ajustado';
+                } else {
+                    cierreStatus = 'Pendiente';
+                }
             }
 
             investmentRows.push({
                 key,
                 account: acc,
                 currency: cur,
-                sfBalance: sfBal,
+                sfBalance: sfBalPre,
+                sfBalancePost: sfBalPost,
                 realBalance: realVal,
                 hasReal,
                 diff,
+                pendingDiff,
                 diffEquivARS,
-                status
+                status,
+                cierreStatus
             });
         });
     });
@@ -804,7 +857,9 @@ export function executeFinancialAuditEngine() {
         operationalAccounts: CUENTAS_OPERATIVAS,
         investmentAccounts: CUENTAS_COMITENTES,
         totalGastosMes: state.currentMonthMetrics?.totalEgresosRealesMes || 0,
-        fxRate: TIPO_CAMBIO_PRESUPUESTO
+        fxRate: TIPO_CAMBIO_PRESUPUESTO,
+        transactions: state.globalTransData || [],
+        activeMonth: activeMonthFilter
     });
     auditFindings.reconciliationSummary = reconSummary;
     if (reconSummary.opReconciledCount > 0) {

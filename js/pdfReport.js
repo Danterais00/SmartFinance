@@ -1,6 +1,6 @@
-import { state, CUENTAS_OPERATIVAS, CUENTAS_COMITENTES, CUENTAS_TARJETAS, NATURALEZA_META, resolveCategoryNature, getLocalDateString } from './state.js?v=9.7';
-import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.7';
-import { convertTransactionToARS, isComputableBudgetExpense, sortCategoriesByNature, sortExcessCategoriesByAmount } from './financeEngine.js?v=9.7';
+import { state, CUENTAS_OPERATIVAS, CUENTAS_COMITENTES, CUENTAS_TARJETAS, NATURALEZA_META, resolveCategoryNature, getLocalDateString } from './state.js?v=9.8';
+import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.8';
+import { convertTransactionToARS, isComputableBudgetExpense, sortCategoriesByNature, sortExcessCategoriesByAmount } from './financeEngine.js?v=9.8';
 
 /**
  * Renderiza un gráfico de Chart.js fuera de pantalla y devuelve su imagen PNG
@@ -736,21 +736,23 @@ export async function exportAuditPDF(auditResult) {
                         fmtCur(r.sfBalance, r.currency),
                         fmtCur(r.realBalance, r.currency),
                         `${r.diff > 0 ? '+' : ''}${fmtCur(r.diff, r.currency)}`,
-                        r.status
+                        r.status,
+                        r.cierreStatus || '-'
                     ]);
 
                     doc.autoTable({
                         startY: y,
-                        head: [['Cuenta Operativa', 'SmartFinance', 'Saldo Real', 'Diferencia', 'Estado']],
+                        head: [['Cuenta Operativa', 'SmartFinance (Pre-Ajuste)', 'Saldo Real', 'Diferencia', 'Estado', 'Cierre']],
                         body: opBody,
                         theme: 'grid',
-                        headStyles: { fillColor: [30, 41, 59], textColor: 255, fontSize: 8.5 },
-                        styles: { font: 'helvetica', fontSize: 8.5, cellPadding: 2.5 },
+                        headStyles: { fillColor: [30, 41, 59], textColor: 255, fontSize: 8 },
+                        styles: { font: 'helvetica', fontSize: 8, cellPadding: 2.3 },
                         columnStyles: {
                             1: { halign: 'right' },
                             2: { halign: 'right' },
                             3: { halign: 'right', fontStyle: 'bold' },
-                            4: { halign: 'center' }
+                            4: { halign: 'center' },
+                            5: { halign: 'center' }
                         }
                     });
                     y = doc.lastAutoTable.finalY + 8;
@@ -767,21 +769,23 @@ export async function exportAuditPDF(auditResult) {
                         fmtCur(r.sfBalance, r.currency),
                         fmtCur(r.realBalance, r.currency),
                         `${r.diff > 0 ? '+' : ''}${fmtCur(r.diff, r.currency)}`,
-                        r.status
+                        r.status,
+                        r.cierreStatus || '-'
                     ]);
 
                     doc.autoTable({
                         startY: y,
-                        head: [['Inversión / Comitente', 'SmartFinance', 'Saldo Real', 'Rendimiento Mes', 'Resultado']],
+                        head: [['Inversión / Comitente', 'SmartFinance (Pre-Ajuste)', 'Saldo Real', 'Rendimiento Mes', 'Resultado', 'Cierre']],
                         body: invBody,
                         theme: 'grid',
-                        headStyles: { fillColor: [16, 185, 129], textColor: 255, fontSize: 8.5 },
-                        styles: { font: 'helvetica', fontSize: 8.5, cellPadding: 2.5 },
+                        headStyles: { fillColor: [16, 185, 129], textColor: 255, fontSize: 8 },
+                        styles: { font: 'helvetica', fontSize: 8, cellPadding: 2.3 },
                         columnStyles: {
                             1: { halign: 'right' },
                             2: { halign: 'right' },
                             3: { halign: 'right', fontStyle: 'bold' },
-                            4: { halign: 'center' }
+                            4: { halign: 'center' },
+                            5: { halign: 'center' }
                         }
                     });
                 }

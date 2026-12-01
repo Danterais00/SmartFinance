@@ -1,4 +1,4 @@
-import { _supabase, fetchMarketData, TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.7';
+import { _supabase, fetchMarketData, TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.8';
 import { 
     state, 
     CUENTAS_OPERATIVAS, 
@@ -15,7 +15,7 @@ import {
     syncOfflineQueue, 
     fetchDynamicCategories,
     withAssetVersion 
-} from './state.js?v=9.7';
+} from './state.js?v=9.8';
 import { 
     calcularEstadoRAG, 
     executeFinancialAuditEngine, 
@@ -29,7 +29,7 @@ import {
     recommendPaymentSource,
     buildMonthlyPendingPaymentSuggestions,
     evaluateMonthlyReconciliation
-} from './financeEngine.js?v=9.7';
+} from './financeEngine.js?v=9.8';
 import { 
     renderInteractiveChart, 
     renderInteractiveHistoryChart, 
@@ -41,10 +41,10 @@ import {
     resetInteractiveHistoryZoom,
     zoomPerformanceChart,
     zoomHistoryChart
-} from './charts.js?v=9.7';
-import { exportAuditPDF } from './pdfReport.js?v=9.7';
-import { parseVisaStatement } from './statementImporter.js?v=9.7';
-import { renderChangelogTable } from './changelog.js?v=9.7';
+} from './charts.js?v=9.8';
+import { exportAuditPDF } from './pdfReport.js?v=9.8';
+import { parseVisaStatement } from './statementImporter.js?v=9.8';
+import { renderChangelogTable } from './changelog.js?v=9.8';
 
 let parsedStatementItems = [];
 
@@ -806,7 +806,9 @@ function renderMonthlyReconciliationUI() {
         operationalAccounts: CUENTAS_OPERATIVAS,
         investmentAccounts: CUENTAS_COMITENTES,
         totalGastosMes: state.currentMonthMetrics?.totalEgresosRealesMes || 0,
-        fxRate: TIPO_CAMBIO_PRESUPUESTO
+        fxRate: TIPO_CAMBIO_PRESUPUESTO,
+        transactions: state.globalTransData || [],
+        activeMonth: getActivePeriodStr()
     });
 
     const fmtMoney = (val, cur) => {
@@ -832,6 +834,7 @@ function renderMonthlyReconciliationUI() {
                 diffHtml = `<span style="color: ${statusColor}; font-weight: 700;">${sign}${fmtMoney(r.diff, r.currency)}</span>`;
             }
 
+            const cierreColor = (r.cierreStatus === 'Ajustado' || r.cierreStatus === 'Cuadrado') ? 'var(--primary)' : (r.cierreStatus === 'Pendiente' ? 'var(--warning)' : 'var(--text-muted)');
             return `<tr>
                 <td style="font-weight: 600;">${escapeHTML(r.account)}${curBadge}</td>
                 <td style="text-align: right; white-space: nowrap;">${fmtMoney(r.sfBalance, r.currency)}</td>
@@ -840,6 +843,7 @@ function renderMonthlyReconciliationUI() {
                 </td>
                 <td style="text-align: right; white-space: nowrap;">${diffHtml}</td>
                 <td style="text-align: center; font-weight: 700; color: ${statusColor};">${escapeHTML(r.status)}</td>
+                <td style="text-align: center; font-size: 11.5px; font-weight: 700; color: ${cierreColor};">${escapeHTML(r.cierreStatus || '-')}</td>
             </tr>`;
         }).join('');
     };
@@ -2779,16 +2783,18 @@ document.addEventListener('DOMContentLoaded', () => {
             operationalAccounts: CUENTAS_OPERATIVAS,
             investmentAccounts: CUENTAS_COMITENTES,
             totalGastosMes: state.currentMonthMetrics?.totalEgresosRealesMes || 0,
-            fxRate: TIPO_CAMBIO_PRESUPUESTO
+            fxRate: TIPO_CAMBIO_PRESUPUESTO,
+            transactions: state.globalTransData || [],
+            activeMonth: activePeriod
         });
 
         const batch = [];
         summary.operationalRows.forEach(r => {
-            if (r.hasReal && Math.abs(r.diff) >= 0.01) {
+            if (r.hasReal && Math.abs(r.pendingDiff) >= 0.01) {
                 batch.push({
                     user_id: state.currentUser.id,
-                    tipo: r.diff > 0 ? 'ingreso' : 'gasto',
-                    monto: Math.abs(r.diff),
+                    tipo: r.pendingDiff > 0 ? 'ingreso' : 'gasto',
+                    monto: Math.abs(r.pendingDiff),
                     fecha: cutoffDate,
                     categoria: 'Ajuste Técnico Saldos',
                     cuenta: r.account,
@@ -2802,11 +2808,11 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         summary.investmentRows.forEach(r => {
-            if (r.hasReal && Math.abs(r.diff) >= 0.01) {
+            if (r.hasReal && Math.abs(r.pendingDiff) >= 0.01) {
                 batch.push({
                     user_id: state.currentUser.id,
-                    tipo: r.diff > 0 ? 'ingreso' : 'gasto',
-                    monto: Math.abs(r.diff),
+                    tipo: r.pendingDiff > 0 ? 'ingreso' : 'gasto',
+                    monto: Math.abs(r.pendingDiff),
                     fecha: cutoffDate,
                     categoria: 'Rendimiento Inversiones',
                     cuenta: r.account,

@@ -1,5 +1,5 @@
-import { state, getLocalDateString } from './state.js?v=9.7';
-import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.7';
+import { state, getLocalDateString } from './state.js?v=9.8';
+import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.8';
 
 const PREDICTIVE_CATEGORIES = [
     { pattern: /telepeaje|corresur|autopista|ausol|aubasa|camino.*pque|peaje/i, targets: ['peaje', 'transporte', 'auto', 'vehiculo'] },

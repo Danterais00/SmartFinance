@@ -5,6 +5,15 @@
 
 export const APP_CHANGELOG = [
     {
+        version: "v9.8",
+        fecha: "2026-12-01",
+        tipo: "AUDITORÍA PRE-AJUSTE EN CONCILIACIÓN Y REPORTE PDF",
+        color: "var(--primary)",
+        icon: "fa-magnifying-glass-chart",
+        archivos: ["sw.js", "index.html", "js/app.js", "js/changelog.js", "js/financeEngine.js", "js/pdfReport.js", "js/state.js"],
+        descripcion: "Separación entre saldo Pre-Ajuste y Post-Ajuste en la Conciliación de Saldos de Cierre (Opción A): el Reporte PDF y el Score Contable reflejan las diferencias reales del mes excluyendo todos los ajustes técnicos del período (manuales y automáticos) y rendimientos de cierre en inversiones, incorporando la columna de estado de Cierre (Ajustado / Pendiente) sin duplicar asientos al volver a ejecutar ajustes automáticos."
+    },
+    {
         version: "v9.7",
         fecha: "2026-12-01",
         tipo: "CONCILIACIÓN DE CIERRE, SCORE CONTABLE E HISTORIAL PROGRESIVO",
