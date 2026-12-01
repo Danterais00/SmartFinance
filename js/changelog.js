@@ -5,6 +5,15 @@
 
 export const APP_CHANGELOG = [
     {
+        version: "v9.7",
+        fecha: "2026-12-01",
+        tipo: "CONCILIACIÓN DE CIERRE, SCORE CONTABLE E HISTORIAL PROGRESIVO",
+        color: "var(--primary)",
+        icon: "fa-scale-balanced",
+        archivos: ["sw.js", "index.html", "css/styles.css", "js/app.js", "js/changelog.js", "js/financeEngine.js", "js/pdfReport.js", "js/state.js"],
+        descripcion: "Nuevo módulo de Conciliación de Saldos de Cierre (Real vs. SmartFinance) en Ajustes técnicos para cuentas operativas (ARS/USD) e Inversiones (calculado como Rendimiento Mes), persistencia mensual en Supabase (user_monthly_reconciliations), generación de ajustes técnicos/rendimientos automáticos, impacto en el Score Contable, tabla de conciliación en el Reporte PDF y carga progresiva optimizada en el Historial de Movimientos."
+    },
+    {
         version: "v9.6",
         fecha: "2026-11-28",
         tipo: "RECOMENDACIÓN DE ORIGEN DE FONDOS Y REGLAS POR CUENTA/CATEGORÍA",

@@ -1,4 +1,4 @@
-import { _supabase, fetchMarketData, TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.6';
+import { _supabase, fetchMarketData, TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.7';
 import { 
     state, 
     CUENTAS_OPERATIVAS, 
@@ -15,7 +15,7 @@ import {
     syncOfflineQueue, 
     fetchDynamicCategories,
     withAssetVersion 
-} from './state.js?v=9.6';
+} from './state.js?v=9.7';
 import { 
     calcularEstadoRAG, 
     executeFinancialAuditEngine, 
@@ -27,8 +27,9 @@ import {
     evaluateCommitmentsAndAlerts,
     normalizeFundingRulesConfig,
     recommendPaymentSource,
-    buildMonthlyPendingPaymentSuggestions
-} from './financeEngine.js?v=9.6';
+    buildMonthlyPendingPaymentSuggestions,
+    evaluateMonthlyReconciliation
+} from './financeEngine.js?v=9.7';
 import { 
     renderInteractiveChart, 
     renderInteractiveHistoryChart, 
@@ -40,10 +41,10 @@ import {
     resetInteractiveHistoryZoom,
     zoomPerformanceChart,
     zoomHistoryChart
-} from './charts.js?v=9.6';
-import { exportAuditPDF } from './pdfReport.js?v=9.6';
-import { parseVisaStatement } from './statementImporter.js?v=9.6';
-import { renderChangelogTable } from './changelog.js?v=9.6';
+} from './charts.js?v=9.7';
+import { exportAuditPDF } from './pdfReport.js?v=9.7';
+import { parseVisaStatement } from './statementImporter.js?v=9.7';
+import { renderChangelogTable } from './changelog.js?v=9.7';
 
 let parsedStatementItems = [];
 
@@ -696,6 +697,187 @@ function renderFundingRulesSettingsUI() {
     }
 }
 
+
+const RECONCILIATION_STORAGE_PREFIX = 'sf_monthly_recon_v97_';
+
+function getReconciliationStorageKey(periodo) {
+    const uid = state.currentUser?.id || 'default';
+    return `${RECONCILIATION_STORAGE_PREFIX}${uid}_${periodo}`;
+}
+
+function getActivePeriodStr() {
+    const selector = document.getElementById('global-month-selector');
+    return selector ? selector.value : getLocalDateString().substring(0, 7);
+}
+
+async function loadMonthlyReconciliationFromSupabase(periodo) {
+    const activePeriod = periodo || getActivePeriodStr();
+    const localRaw = localStorage.getItem(getReconciliationStorageKey(activePeriod));
+    let localData = {};
+    if (localRaw) {
+        try { localData = JSON.parse(localRaw) || {}; } catch (e) { localData = {}; }
+    }
+
+    if (!state.currentUser || !navigator.onLine) {
+        state.monthlyReconciliation = localData;
+        return;
+    }
+
+    try {
+        const { data, error } = await _supabase
+            .from('user_monthly_reconciliations')
+            .select('balances_json')
+            .eq('user_id', state.currentUser.id)
+            .eq('periodo', activePeriod)
+            .maybeSingle();
+
+        if (!error && data && data.balances_json) {
+            state.monthlyReconciliation = data.balances_json;
+            try {
+                localStorage.setItem(getReconciliationStorageKey(activePeriod), JSON.stringify(data.balances_json));
+            } catch (e) {}
+        } else {
+            state.monthlyReconciliation = localData;
+        }
+    } catch (e) {
+        state.monthlyReconciliation = localData;
+    }
+}
+
+async function saveMonthlyReconciliationToSupabase(reconData, showFeedback = true) {
+    const activePeriod = getActivePeriodStr();
+    const cleanData = {};
+    Object.keys(reconData || {}).forEach(k => {
+        const v = reconData[k];
+        if (v !== null && v !== undefined && String(v).trim() !== '' && isFinite(parseFloat(v))) {
+            cleanData[k] = Number(parseFloat(v).toFixed(2));
+        }
+    });
+
+    state.monthlyReconciliation = cleanData;
+    try {
+        localStorage.setItem(getReconciliationStorageKey(activePeriod), JSON.stringify(cleanData));
+    } catch (e) {}
+
+    if (state.currentUser && navigator.onLine) {
+        try {
+            const { error } = await _supabase
+                .from('user_monthly_reconciliations')
+                .upsert({
+                    user_id: state.currentUser.id,
+                    periodo: activePeriod,
+                    balances_json: cleanData,
+                    updated_at: new Date().toISOString()
+                }, { onConflict: 'user_id,periodo' });
+
+            if (error) {
+                if (showFeedback) {
+                    window.UI.showToast("Saldos guardados localmente (creá la tabla en Supabase para sincronizar)");
+                }
+                return;
+            }
+        } catch (e) {
+            if (showFeedback) window.UI.showToast("Saldos guardados localmente");
+            return;
+        }
+    }
+
+    if (showFeedback) {
+        window.UI.showToast(`Conciliación de ${activePeriod} guardada`);
+    }
+}
+
+function renderMonthlyReconciliationUI() {
+    const opTbody = document.getElementById('recon-operational-tbody');
+    const invTbody = document.getElementById('recon-investments-tbody');
+    const summaryBar = document.getElementById('recon-summary-bar');
+    const periodBadge = document.getElementById('recon-period-badge');
+    if (!opTbody || !invTbody) return;
+
+    const selector = document.getElementById('global-month-selector');
+    if (periodBadge && selector && selector.selectedIndex >= 0) {
+        periodBadge.innerText = `Cierre: ${selector.options[selector.selectedIndex].text}`;
+    }
+
+    const summary = evaluateMonthlyReconciliation({
+        reconData: state.monthlyReconciliation || {},
+        balancesARS: state.currentAccountBalancesARS,
+        balancesUSD: state.currentAccountBalancesUSD,
+        operationalAccounts: CUENTAS_OPERATIVAS,
+        investmentAccounts: CUENTAS_COMITENTES,
+        totalGastosMes: state.currentMonthMetrics?.totalEgresosRealesMes || 0,
+        fxRate: TIPO_CAMBIO_PRESUPUESTO
+    });
+
+    const fmtMoney = (val, cur) => {
+        const sym = cur === 'USD' ? 'u$d ' : '$';
+        const num = Number(val || 0);
+        return `${num < 0 ? '-' : ''}${sym}${Math.abs(num).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    };
+
+    const buildRows = (rows, isInvestment = false) => {
+        return rows.map(r => {
+            const curBadge = `<span class="recon-cur-badge ${r.currency === 'USD' ? 'is-usd' : ''}">${r.currency}</span>`;
+            const inputVal = r.hasReal ? r.realBalance : '';
+            let diffHtml = `<span style="color: var(--text-muted);">-</span>`;
+            let statusColor = 'var(--text-muted)';
+
+            if (r.hasReal) {
+                const sign = r.diff > 0 ? '+' : '';
+                if (isInvestment) {
+                    statusColor = Math.abs(r.diff) < 0.01 ? 'var(--text-muted)' : (r.diff > 0 ? 'var(--primary)' : 'var(--danger)');
+                } else {
+                    statusColor = r.status === 'Cuadrado' ? 'var(--primary)' : (r.status === 'Tolerable' ? 'var(--warning)' : 'var(--danger)');
+                }
+                diffHtml = `<span style="color: ${statusColor}; font-weight: 700;">${sign}${fmtMoney(r.diff, r.currency)}</span>`;
+            }
+
+            return `<tr>
+                <td style="font-weight: 600;">${escapeHTML(r.account)}${curBadge}</td>
+                <td style="text-align: right; white-space: nowrap;">${fmtMoney(r.sfBalance, r.currency)}</td>
+                <td style="text-align: right;">
+                    <input type="number" step="0.01" class="recon-real-input" data-recon-key="${escapeHTML(r.key)}" value="${inputVal}" placeholder="Sin relevar">
+                </td>
+                <td style="text-align: right; white-space: nowrap;">${diffHtml}</td>
+                <td style="text-align: center; font-weight: 700; color: ${statusColor};">${escapeHTML(r.status)}</td>
+            </tr>`;
+        }).join('');
+    };
+
+    opTbody.innerHTML = buildRows(summary.operationalRows, false);
+    invTbody.innerHTML = buildRows(summary.investmentRows, true);
+
+    if (summaryBar) {
+        const precText = summary.opReconciledCount > 0 ? `${summary.precisionPct.toFixed(2)}%` : '-';
+        const precColor = summary.opReconciledCount === 0 ? 'var(--text-muted)' : (summary.scoreDelta > 0 ? 'var(--primary)' : (summary.scoreDelta === 0 ? 'var(--warning)' : 'var(--danger)'));
+        const invColor = summary.totalInvReturnARS > 0 ? 'var(--primary)' : (summary.totalInvReturnARS < 0 ? 'var(--danger)' : 'var(--text-muted)');
+        const scoreStr = summary.opReconciledCount > 0 ? `${summary.scoreDelta >= 0 ? '+' : ''}${summary.scoreDelta} pts` : 'Sin impacto';
+
+        summaryBar.innerHTML = `
+            <div class="micro-kpi-card">
+                <span class="micro-kpi-title">Precisión Operativa</span>
+                <span class="micro-kpi-val" style="color: ${precColor};">${precText}</span>
+                <span class="micro-kpi-sub">${escapeHTML(summary.precisionLabel)}</span>
+            </div>
+            <div class="micro-kpi-card">
+                <span class="micro-kpi-title">Desvío Abs. Operativo</span>
+                <span class="micro-kpi-val">$${Math.round(summary.totalAbsDiffOperativeARS).toLocaleString('es-AR')}</span>
+                <span class="micro-kpi-sub">${summary.opReconciledCount} cuentas relevadas</span>
+            </div>
+            <div class="micro-kpi-card">
+                <span class="micro-kpi-title">Rendimiento Inversiones</span>
+                <span class="micro-kpi-val" style="color: ${invColor};">${summary.totalInvReturnARS >= 0 ? '+' : '-'}$${Math.round(Math.abs(summary.totalInvReturnARS)).toLocaleString('es-AR')}</span>
+                <span class="micro-kpi-sub">${summary.invReconciledCount} comitentes relevadas</span>
+            </div>
+            <div class="micro-kpi-card">
+                <span class="micro-kpi-title">Impacto Score Contable</span>
+                <span class="micro-kpi-val" style="color: ${precColor};">${scoreStr}</span>
+                <span class="micro-kpi-sub">Reflejado en Reporte PDF</span>
+            </div>
+        `;
+    }
+}
+
 function renderGastoFundingRecommendation(catGastosMap = {}) {
     const box = document.getElementById('funding-recommendation-box');
     const sugCol = document.getElementById('box-uni-sugerencias');
@@ -1009,6 +1191,7 @@ function recalculateFinancialMetrics() {
     renderAccuracyTable(categoriesMes);
     renderMonthlyPaymentCoverageSuggestions(catGastosMap);
     renderGastoFundingRecommendation(catGastosMap);
+    renderMonthlyReconciliationUI();
     renderInteractiveChart(categoriesMes);
     buildHistoricalChartData();
     renderCategoryHistoryChart(state.selectedCategoryHistoryName, state.selectedCategoryHistoryRange);
@@ -1461,19 +1644,19 @@ function buildHistoricalChartData() {
 function renderTransactionHistoryTable(dataset) {
     const tbody = document.getElementById('table-body-real-movs');
     if (!tbody) return;
-    tbody.innerHTML = "";
     const list = dataset || [];
+    state.lastFilteredHistoryList = list;
+
     if (list.length === 0) { 
         tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:20px;">No se encontraron movimientos.</td></tr>`; 
         return; 
     }
     
+    const limit = Math.max(150, parseInt(state.historyVisibleLimit, 10) || 150);
+    const isTruncated = list.length > limit;
+    const displayList = isTruncated ? list.slice(0, limit) : list;
     
-    const maxRows = 150;
-    const isTruncated = list.length > maxRows;
-    const displayList = isTruncated ? list.slice(0, maxRows) : list;
-    
-    displayList.forEach(t => {
+    const rowsHtml = displayList.map(t => {
         const numMonto = parseFloat(t.monto) || 0;
         const isNegExpense = (t.tipo === 'gasto' && numMonto < 0);
         const isIngreso = (t.tipo === 'ingreso' || isNegExpense);
@@ -1491,7 +1674,7 @@ function renderTransactionHistoryTable(dataset) {
 
         const safeId = escapeHTML(t.id);
 
-        tbody.innerHTML += `<tr>
+        return `<tr>
             <td>${escapeHTML(t.fecha)}</td>
             <td style="font-weight:500;">${escapeHTML(t.descripcion || '-')} ${reintegroBadge}${devengamientoBadge}</td>
             <td style="color:${color}; font-weight:700; white-space:nowrap !important;">${sign} ${sym} ${displayMonto}</td>
@@ -1505,6 +1688,18 @@ function renderTransactionHistoryTable(dataset) {
         </tr>`;
     });
 
+    if (isTruncated) {
+        rowsHtml.push(`<tr><td colspan="7" style="text-align:center; padding:12px;">
+            <div class="history-load-more-bar">
+                <span style="color:var(--text-muted); font-size:11.5px; font-weight:600;"><i class="fa-solid fa-circle-info"></i> Mostrando ${displayList.length} de ${list.length} movimientos en este período.</span>
+                <button type="button" class="btn btn-sm btn-history-load-more" style="background:var(--bg-card); border:1px solid var(--border-color); color:#fff;">Cargar 150 más</button>
+                <button type="button" class="btn btn-sm btn-history-show-all" style="background:var(--blue); color:#fff;">Ver todos (${list.length})</button>
+            </div>
+        </td></tr>`);
+    }
+
+    tbody.innerHTML = rowsHtml.join('');
+
     if (!tbody.dataset.eventsBound) {
         tbody.addEventListener('click', (e) => {
             const editBtn = e.target.closest('.btn-edit-tx');
@@ -1515,17 +1710,24 @@ function renderTransactionHistoryTable(dataset) {
             const delBtn = e.target.closest('.btn-delete-tx');
             if (delBtn) {
                 window.UI.deleteTransaction(delBtn.getAttribute('data-id'));
+                return;
+            }
+            if (e.target.closest('.btn-history-load-more')) {
+                state.historyVisibleLimit = (parseInt(state.historyVisibleLimit, 10) || 150) + 150;
+                renderTransactionHistoryTable(state.lastFilteredHistoryList);
+                return;
+            }
+            if (e.target.closest('.btn-history-show-all')) {
+                state.historyVisibleLimit = Math.max(150, (state.lastFilteredHistoryList || []).length);
+                renderTransactionHistoryTable(state.lastFilteredHistoryList);
             }
         });
         tbody.dataset.eventsBound = 'true';
     }
-    
-    if (isTruncated) {
-        tbody.innerHTML += `<tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:15px; font-size:11px; font-weight:600;"><i class="fa-solid fa-circle-info"></i> Mostrando 150 de ${list.length} movimientos en este período.</td></tr>`;
-    }
 }
 
 const applyFilters = () => {
+    state.historyVisibleLimit = 150;
     const selector = document.getElementById('global-month-selector');
     const activeMonth = selector ? selector.value : getLocalDateString().substring(0, 7);
     const badge = document.getElementById('historial-period-badge');
@@ -1709,6 +1911,7 @@ async function loadUserDataFromDatabase() {
         state.globalBudgetData = bMesRes.data || [];
         state.allBudgetDataHistorico = allBudgetsHist;
         await loadFundingRulesFromSupabase();
+        await loadMonthlyReconciliationFromSupabase(activeMonth);
         recalculateFinancialMetrics();
         applyFilters();
     } catch (err) {
@@ -1932,7 +2135,11 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('btn-trigger-report')?.addEventListener('click', () => {
         const audit = executeFinancialAuditEngine(); 
         const body = document.getElementById('audit-modal-body');
-        if (body) body.innerHTML = `<div style="background:var(--bg-input); padding:16px; border-radius:10px; margin-bottom:12px; border-left:4px solid ${audit.ratingColor};"><div style="font-weight:700; font-size:15px; color:#fff;">Score Contable: ${audit.score}/100</div><div style="font-size:12px; color:var(--text-muted); margin-top:2px;">Dictamen: <strong>${escapeHTML(audit.ratingText)}</strong></div></div><ul style="font-size:12px; color:var(--text-muted); line-height:1.6; padding-left:18px;"><li>${audit.transferenciasHuerfanas.length === 0 ? "✓ Partida doble cuadrada" : `⚠ ${audit.transferenciasHuerfanas.length} transferencias desalineadas`}</li><li>${audit.cuentasEnRojo.length === 0 ? "✓ Cajas operativas en positivo" : `⚠ Cuentas en saldo negativo: ${escapeHTML(audit.cuentasEnRojo.join(', '))}`}</li><li>${audit.tarjetasConDeuda.length === 0 ? "✓ Tarjetas al día" : `💳 Deuda en tarjetas: ${escapeHTML(audit.tarjetasConDeuda.join(', '))}`}</li><li>${audit.posiblesDuplicados.length === 0 ? "✓ Sin consumos duplicados" : `⚠ ${audit.posiblesDuplicados.length} posibles consumos repetidos`}</li></ul>`;
+        const reconS = audit.reconciliationSummary;
+        const reconLine = (reconS && reconS.opReconciledCount > 0)
+            ? `✓ Conciliación de cierre: ${reconS.precisionPct.toFixed(2)}% precisión (${reconS.scoreDelta >= 0 ? '+' : ''}${reconS.scoreDelta} pts)`
+            : `ℹ Conciliación de cierre: Sin saldos reales cargados en Ajustes técnicos`;
+        if (body) body.innerHTML = `<div style="background:var(--bg-input); padding:16px; border-radius:10px; margin-bottom:12px; border-left:4px solid ${audit.ratingColor};"><div style="font-weight:700; font-size:15px; color:#fff;">Score Contable: ${audit.score}/100</div><div style="font-size:12px; color:var(--text-muted); margin-top:2px;">Dictamen: <strong>${escapeHTML(audit.ratingText)}</strong></div></div><ul style="font-size:12px; color:var(--text-muted); line-height:1.6; padding-left:18px;"><li>${audit.transferenciasHuerfanas.length === 0 ? "✓ Partida doble cuadrada" : `⚠ ${audit.transferenciasHuerfanas.length} transferencias desalineadas`}</li><li>${audit.cuentasEnRojo.length === 0 ? "✓ Cajas operativas en positivo" : `⚠ Cuentas en saldo negativo: ${escapeHTML(audit.cuentasEnRojo.join(', '))}`}</li><li>${audit.tarjetasConDeuda.length === 0 ? "✓ Tarjetas al día" : `💳 Deuda en tarjetas: ${escapeHTML(audit.tarjetasConDeuda.join(', '))}`}</li><li>${audit.posiblesDuplicados.length === 0 ? "✓ Sin consumos duplicados" : `⚠ ${audit.posiblesDuplicados.length} posibles consumos repetidos`}</li><li>${escapeHTML(reconLine)}</li></ul>`;
         window.UI.openModal('audit-preflight-modal');
     });
     document.getElementById('btn-confirm-export-pdf')?.addEventListener('click', () => { window.UI.closeModal('audit-preflight-modal'); exportAuditPDF(state.cachedAuditResult); });
@@ -2529,6 +2736,108 @@ document.addEventListener('DOMContentLoaded', () => {
                 btnSubmit.innerHTML = `<i class="fa-solid fa-floppy-disk"></i> Guardar Cambios`;
             }
         }
+    });
+
+    // CONCILIACIÓN DE SALDOS DE CIERRE (v9.7)
+    const collectReconciliationInputs = () => {
+        const next = { ...(state.monthlyReconciliation || {}) };
+        document.querySelectorAll('.recon-real-input[data-recon-key]').forEach(inp => {
+            const key = inp.getAttribute('data-recon-key');
+            const raw = inp.value.trim();
+            if (raw === '') {
+                delete next[key];
+            } else if (isFinite(parseFloat(raw))) {
+                next[key] = Number(parseFloat(raw).toFixed(2));
+            }
+        });
+        return next;
+    };
+
+    document.getElementById('monthly-reconciliation-box')?.addEventListener('change', (e) => {
+        if (e.target.classList.contains('recon-real-input')) {
+            state.monthlyReconciliation = collectReconciliationInputs();
+            renderMonthlyReconciliationUI();
+        }
+    });
+
+    document.getElementById('btn-save-reconciliation')?.addEventListener('click', async () => {
+        const data = collectReconciliationInputs();
+        await saveMonthlyReconciliationToSupabase(data, true);
+        renderMonthlyReconciliationUI();
+    });
+
+    document.getElementById('btn-apply-auto-reconciliation')?.addEventListener('click', async () => {
+        const data = collectReconciliationInputs();
+        await saveMonthlyReconciliationToSupabase(data, false);
+        const activePeriod = getActivePeriodStr();
+        const cutoffDate = getEndOfMonthDateStr(activePeriod);
+
+        const summary = evaluateMonthlyReconciliation({
+            reconData: state.monthlyReconciliation || {},
+            balancesARS: state.currentAccountBalancesARS,
+            balancesUSD: state.currentAccountBalancesUSD,
+            operationalAccounts: CUENTAS_OPERATIVAS,
+            investmentAccounts: CUENTAS_COMITENTES,
+            totalGastosMes: state.currentMonthMetrics?.totalEgresosRealesMes || 0,
+            fxRate: TIPO_CAMBIO_PRESUPUESTO
+        });
+
+        const batch = [];
+        summary.operationalRows.forEach(r => {
+            if (r.hasReal && Math.abs(r.diff) >= 0.01) {
+                batch.push({
+                    user_id: state.currentUser.id,
+                    tipo: r.diff > 0 ? 'ingreso' : 'gasto',
+                    monto: Math.abs(r.diff),
+                    fecha: cutoffDate,
+                    categoria: 'Ajuste Técnico Saldos',
+                    cuenta: r.account,
+                    descripcion: `Conciliación cierre ${activePeriod}`,
+                    presupuestado: 'NO_COMPUTA',
+                    moneda: r.currency,
+                    tipo_cambio: r.currency === 'USD' ? TIPO_CAMBIO_PRESUPUESTO : 1,
+                    autor: state.currentUser.email
+                });
+            }
+        });
+
+        summary.investmentRows.forEach(r => {
+            if (r.hasReal && Math.abs(r.diff) >= 0.01) {
+                batch.push({
+                    user_id: state.currentUser.id,
+                    tipo: r.diff > 0 ? 'ingreso' : 'gasto',
+                    monto: Math.abs(r.diff),
+                    fecha: cutoffDate,
+                    categoria: 'Rendimiento Inversiones',
+                    cuenta: r.account,
+                    descripcion: `Rendimiento mensual cierre ${activePeriod}`,
+                    presupuestado: 'NO_COMPUTA',
+                    moneda: r.currency,
+                    tipo_cambio: r.currency === 'USD' ? TIPO_CAMBIO_PRESUPUESTO : 1,
+                    autor: state.currentUser.email
+                });
+            }
+        });
+
+        if (batch.length === 0) {
+            window.UI.showAppAlert("Todo Cuadrado", "No hay diferencias pendientes para ajustar en las cuentas relevadas.");
+            return;
+        }
+
+        window.UI.showAppConfirm(
+            "Generar Ajustes Automáticos",
+            `Se crearán ${batch.length} registros contables al ${cutoffDate} (Ajustes Técnicos para cuentas operativas y Rendimiento Inversiones para comitentes) para dejar las diferencias en $0. ¿Confirmás?`,
+            async () => {
+                try {
+                    const { error } = await _supabase.from('transacciones').insert(batch);
+                    if (error) throw error;
+                    window.UI.showToast(`Se aplicaron ${batch.length} ajustes de conciliación`);
+                    await loadUserDataFromDatabase();
+                } catch (err) {
+                    window.UI.showAppAlert("Error al Ajustar", err.message);
+                }
+            }
+        );
     });
 
     // AJUSTE TÉCNICO DE SALDOS

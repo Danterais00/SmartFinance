@@ -1,5 +1,5 @@
-import { state, CUENTAS_OPERATIVAS, CUENTAS_TARJETAS, resolveCategoryNature, getLocalDateString } from './state.js?v=9.6';
-import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.6';
+import { state, CUENTAS_OPERATIVAS, CUENTAS_COMITENTES, CUENTAS_TARJETAS, resolveCategoryNature, getLocalDateString } from './state.js?v=9.7';
+import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.7';
 
 /**
  * Generador estándar de UUID v4 compatible al 100% con el tipo de datos UUID de PostgreSQL.
@@ -559,6 +559,140 @@ export function calcularEstadoRAG(meta, gasto) {
     return 'Fuera'; 
 }
 
+
+/**
+ * Evalúa la conciliación mensual de saldos (Real vs. SmartFinance) para cuentas operativas (ARS/USD)
+ * y plataformas de inversión (interpretando la diferencia como Rendimiento Mes).
+ * Calcula la precisión global y el impacto en el Score Contable.
+ */
+export function evaluateMonthlyReconciliation({
+    reconData = {},
+    balancesARS = {},
+    balancesUSD = {},
+    operationalAccounts = CUENTAS_OPERATIVAS,
+    investmentAccounts = CUENTAS_COMITENTES,
+    totalGastosMes = 0,
+    fxRate = TIPO_CAMBIO_PRESUPUESTO
+} = {}) {
+    const fx = (parseFloat(fxRate) > 0) ? parseFloat(fxRate) : TIPO_CAMBIO_PRESUPUESTO;
+    const data = (reconData && typeof reconData === 'object') ? reconData : {};
+
+    const operationalRows = [];
+    const investmentRows = [];
+
+    let opReconciledCount = 0;
+    let invReconciledCount = 0;
+    let totalAbsDiffOperativeARS = 0;
+    let totalNetDiffOperativeARS = 0;
+    let totalInvReturnARS = 0;
+
+    const parseOptionalNum = (val) => {
+        if (val === null || val === undefined || String(val).trim() === '') return null;
+        const n = parseFloat(val);
+        return isFinite(n) ? n : null;
+    };
+
+    (operationalAccounts || []).forEach(acc => {
+        ['ARS', 'USD'].forEach(cur => {
+            const key = `${acc}__${cur}`;
+            const sfBal = cur === 'USD' ? (parseFloat(balancesUSD[acc]) || 0) : (parseFloat(balancesARS[acc]) || 0);
+            const realVal = parseOptionalNum(data[key]);
+            const hasReal = realVal !== null;
+            const diff = hasReal ? Number((realVal - sfBal).toFixed(2)) : 0;
+            const diffEquivARS = cur === 'USD' ? diff * fx : diff;
+
+            let status = 'Sin relevar';
+            if (hasReal) {
+                opReconciledCount++;
+                totalAbsDiffOperativeARS += Math.abs(diffEquivARS);
+                totalNetDiffOperativeARS += diffEquivARS;
+                const tol = (acc === 'Efectivo') ? Math.max(500, Math.abs(sfBal) * 0.02) : Math.max(100, Math.abs(sfBal) * 0.005);
+                if (Math.abs(diff) < 0.01) status = 'Cuadrado';
+                else if (Math.abs(diffEquivARS) <= tol) status = 'Tolerable';
+                else status = 'Desvío';
+            }
+
+            operationalRows.push({
+                key,
+                account: acc,
+                currency: cur,
+                sfBalance: sfBal,
+                realBalance: realVal,
+                hasReal,
+                diff,
+                diffEquivARS,
+                status
+            });
+        });
+    });
+
+    (investmentAccounts || []).forEach(acc => {
+        ['ARS', 'USD'].forEach(cur => {
+            const key = `${acc}__${cur}`;
+            const sfBal = cur === 'USD' ? (parseFloat(balancesUSD[acc]) || 0) : (parseFloat(balancesARS[acc]) || 0);
+            const realVal = parseOptionalNum(data[key]);
+            const hasReal = realVal !== null;
+            const diff = hasReal ? Number((realVal - sfBal).toFixed(2)) : 0;
+            const diffEquivARS = cur === 'USD' ? diff * fx : diff;
+
+            let status = 'Sin relevar';
+            if (hasReal) {
+                invReconciledCount++;
+                totalInvReturnARS += diffEquivARS;
+                if (Math.abs(diff) < 0.01) status = 'Sin variación';
+                else if (diff > 0) status = 'Rendimiento +';
+                else status = 'Rendimiento -';
+            }
+
+            investmentRows.push({
+                key,
+                account: acc,
+                currency: cur,
+                sfBalance: sfBal,
+                realBalance: realVal,
+                hasReal,
+                diff,
+                diffEquivARS,
+                status
+            });
+        });
+    });
+
+    const baseDenom = Math.max(1, Math.abs(parseFloat(totalGastosMes) || 0));
+    const errorPct = opReconciledCount > 0 ? (totalAbsDiffOperativeARS / baseDenom) * 100 : 0;
+    const precisionPct = opReconciledCount > 0 ? Math.max(0, Math.min(100, 100 - errorPct)) : null;
+
+    let scoreDelta = 0;
+    let precisionLabel = 'Sin relevar';
+    if (opReconciledCount > 0) {
+        if (totalAbsDiffOperativeARS <= 500 || errorPct < 1) {
+            scoreDelta = 5;
+            precisionLabel = 'Excelente (< 1%)';
+        } else if (errorPct <= 3) {
+            scoreDelta = 0;
+            precisionLabel = 'Aceptable (1% - 3%)';
+        } else {
+            scoreDelta = -10;
+            precisionLabel = 'Revisar (> 3%)';
+        }
+    }
+
+    return {
+        hasData: (opReconciledCount + invReconciledCount) > 0,
+        opReconciledCount,
+        invReconciledCount,
+        operationalRows,
+        investmentRows,
+        totalAbsDiffOperativeARS,
+        totalNetDiffOperativeARS,
+        totalInvReturnARS,
+        errorPct,
+        precisionPct,
+        precisionLabel,
+        scoreDelta
+    };
+}
+
 export function executeFinancialAuditEngine() {
     const selector = document.getElementById('global-month-selector');
     const activeMonthFilter = selector ? selector.value : getLocalDateString().substring(0, 7);
@@ -661,6 +795,21 @@ export function executeFinancialAuditEngine() {
             auditFindings.score -= 5;
         }
     });
+
+    // 6. Conciliación de Saldos de Cierre (Real vs. SmartFinance)
+    const reconSummary = evaluateMonthlyReconciliation({
+        reconData: state.monthlyReconciliation || {},
+        balancesARS: state.currentAccountBalancesARS,
+        balancesUSD: state.currentAccountBalancesUSD,
+        operationalAccounts: CUENTAS_OPERATIVAS,
+        investmentAccounts: CUENTAS_COMITENTES,
+        totalGastosMes: state.currentMonthMetrics?.totalEgresosRealesMes || 0,
+        fxRate: TIPO_CAMBIO_PRESUPUESTO
+    });
+    auditFindings.reconciliationSummary = reconSummary;
+    if (reconSummary.opReconciledCount > 0) {
+        auditFindings.score += reconSummary.scoreDelta;
+    }
 
     auditFindings.score = Math.max(0, Math.min(100, auditFindings.score));
     if (auditFindings.score >= 90) {

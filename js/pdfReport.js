@@ -1,6 +1,6 @@
-import { state, CUENTAS_OPERATIVAS, CUENTAS_COMITENTES, CUENTAS_TARJETAS, NATURALEZA_META, resolveCategoryNature, getLocalDateString } from './state.js?v=9.6';
-import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.6';
-import { convertTransactionToARS, isComputableBudgetExpense, sortCategoriesByNature, sortExcessCategoriesByAmount } from './financeEngine.js?v=9.6';
+import { state, CUENTAS_OPERATIVAS, CUENTAS_COMITENTES, CUENTAS_TARJETAS, NATURALEZA_META, resolveCategoryNature, getLocalDateString } from './state.js?v=9.7';
+import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.7';
+import { convertTransactionToARS, isComputableBudgetExpense, sortCategoriesByNature, sortExcessCategoriesByAmount } from './financeEngine.js?v=9.7';
 
 /**
  * Renderiza un gráfico de Chart.js fuera de pantalla y devuelve su imagen PNG
@@ -682,13 +682,19 @@ export async function exportAuditPDF(auditResult) {
                 ? "Todos los vencimientos al día"
                 : `${vencimientosList.length} pendientes (${vencimientosList.join(', ')})`;
 
+            const reconSum = auditResult.reconciliationSummary;
+            const reconAuditText = (reconSum && reconSum.opReconciledCount > 0)
+                ? `${reconSum.precisionPct.toFixed(2)}% precisión (${reconSum.precisionLabel}) | Desvío abs: $${Math.round(reconSum.totalAbsDiffOperativeARS).toLocaleString('es-AR')} (${reconSum.scoreDelta >= 0 ? '+' : ''}${reconSum.scoreDelta} pts)`
+                : "Sin saldos reales relevados en Ajustes técnicos";
+
             const auditData = [
                 ["Score de Integridad", `${auditResult.score} / 100 (${auditResult.ratingText})`],
                 ["Partida Doble en Transferencias", auditResult.transferenciasHuerfanas.length === 0 ? "Cuadrada (Sin desfasajes)" : `${auditResult.transferenciasHuerfanas.length} huérfanas`],
                 ["Cajas Operativas en Rojo", auditResult.cuentasEnRojo.length === 0 ? "Todas en saldo positivo" : auditResult.cuentasEnRojo.join(', ')],
                 ["Deudas en Tarjetas de Crédito", auditResult.tarjetasConDeuda.length === 0 ? "Sin saldo exigible pendiente" : auditResult.tarjetasConDeuda.join(', ')],
                 ["Consumos Duplicados", auditResult.posiblesDuplicados.length === 0 ? "Sin duplicados detectados" : `${auditResult.posiblesDuplicados.length} alertas`],
-                ["Compromisos y Vencimientos", vencimientosText]
+                ["Compromisos y Vencimientos", vencimientosText],
+                ["Conciliación Real vs. Sistema", reconAuditText]
             ];
 
             doc.autoTable({
@@ -701,6 +707,85 @@ export async function exportAuditPDF(auditResult) {
                     1: { textColor: [31, 41, 55] }
                 }
             });
+
+            // ==========================================
+            // 6. CONCILIACIÓN DE SALDOS DE CIERRE (REAL VS. SMARTFINANCE)
+            // ==========================================
+            if (reconSum && reconSum.hasData) {
+                y = (doc.lastAutoTable ? doc.lastAutoTable.finalY : y + 50) + 10;
+                if (y > 220) {
+                    doc.addPage();
+                    y = 20;
+                }
+                doc.setFontSize(13);
+                doc.setFont('helvetica', 'bold');
+                doc.setTextColor(30, 41, 59);
+                doc.text("6. Conciliación de Saldos de Cierre (Real vs. SmartFinance)", 14, y);
+                y += 5;
+
+                const fmtCur = (val, cur) => {
+                    const sym = cur === 'USD' ? 'u$d ' : '$';
+                    const num = Number(val || 0);
+                    return `${num < 0 ? '-' : ''}${sym}${Math.abs(num).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+                };
+
+                const opChecked = (reconSum.operationalRows || []).filter(r => r.hasReal);
+                if (opChecked.length > 0) {
+                    const opBody = opChecked.map(r => [
+                        `${r.account} (${r.currency})`,
+                        fmtCur(r.sfBalance, r.currency),
+                        fmtCur(r.realBalance, r.currency),
+                        `${r.diff > 0 ? '+' : ''}${fmtCur(r.diff, r.currency)}`,
+                        r.status
+                    ]);
+
+                    doc.autoTable({
+                        startY: y,
+                        head: [['Cuenta Operativa', 'SmartFinance', 'Saldo Real', 'Diferencia', 'Estado']],
+                        body: opBody,
+                        theme: 'grid',
+                        headStyles: { fillColor: [30, 41, 59], textColor: 255, fontSize: 8.5 },
+                        styles: { font: 'helvetica', fontSize: 8.5, cellPadding: 2.5 },
+                        columnStyles: {
+                            1: { halign: 'right' },
+                            2: { halign: 'right' },
+                            3: { halign: 'right', fontStyle: 'bold' },
+                            4: { halign: 'center' }
+                        }
+                    });
+                    y = doc.lastAutoTable.finalY + 8;
+                }
+
+                const invChecked = (reconSum.investmentRows || []).filter(r => r.hasReal);
+                if (invChecked.length > 0) {
+                    if (y > 235) {
+                        doc.addPage();
+                        y = 20;
+                    }
+                    const invBody = invChecked.map(r => [
+                        `${r.account} (${r.currency})`,
+                        fmtCur(r.sfBalance, r.currency),
+                        fmtCur(r.realBalance, r.currency),
+                        `${r.diff > 0 ? '+' : ''}${fmtCur(r.diff, r.currency)}`,
+                        r.status
+                    ]);
+
+                    doc.autoTable({
+                        startY: y,
+                        head: [['Inversión / Comitente', 'SmartFinance', 'Saldo Real', 'Rendimiento Mes', 'Resultado']],
+                        body: invBody,
+                        theme: 'grid',
+                        headStyles: { fillColor: [16, 185, 129], textColor: 255, fontSize: 8.5 },
+                        styles: { font: 'helvetica', fontSize: 8.5, cellPadding: 2.5 },
+                        columnStyles: {
+                            1: { halign: 'right' },
+                            2: { halign: 'right' },
+                            3: { halign: 'right', fontStyle: 'bold' },
+                            4: { halign: 'center' }
+                        }
+                    });
+                }
+            }
         }
 
         // ==========================================

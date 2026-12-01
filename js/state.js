@@ -163,13 +163,16 @@ export const state = {
             'Tarjeta de Crédito Mercado Pago': 'Mercado Pago Dante'
         }
     },
-    cachedPaymentSuggestions: []
+    cachedPaymentSuggestions: [],
+    monthlyReconciliation: {},
+    historyVisibleLimit: 150,
+    lastFilteredHistoryList: []
 };
 
 /**
  * Sanitiza cadenas de texto antes de inyectarlas en el DOM (Protección XSS)
  */
-export const APP_VERSION = '9.6';
+export const APP_VERSION = '9.7';
 
 export function withAssetVersion(assetPath) {
     if (!assetPath || typeof assetPath !== 'string') return assetPath;
