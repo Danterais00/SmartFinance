@@ -5,6 +5,15 @@
 
 export const APP_CHANGELOG = [
     {
+        version: "v9.10",
+        fecha: "2026-12-02",
+        tipo: "ENCABEZADO FECHA LÍMITE EN SEMÁFORO RAG",
+        color: "var(--blue)",
+        icon: "fa-calendar-days",
+        archivos: ["sw.js", "index.html", "js/app.js", "js/changelog.js", "js/state.js"],
+        descripcion: "Incorporación de la columna dedicada 'Fecha límite' con encabezado en la tabla del Semáforo Presupuestario RAG para los vencimientos y estados de pago, manteniendo el formato visual y sin alterar cálculos ni demás vistas."
+    },
+    {
         version: "v9.9",
         fecha: "2026-12-01",
         tipo: "CONCILIACIÓN PRE-AJUSTE DE CIERRE (OPCIÓN B)",

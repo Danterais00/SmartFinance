@@ -1,4 +1,4 @@
-import { _supabase, fetchMarketData, TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.9';
+import { _supabase, fetchMarketData, TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.10';
 import { 
     state, 
     CUENTAS_OPERATIVAS, 
@@ -15,7 +15,7 @@ import {
     syncOfflineQueue, 
     fetchDynamicCategories,
     withAssetVersion 
-} from './state.js?v=9.9';
+} from './state.js?v=9.10';
 import { 
     calcularEstadoRAG, 
     executeFinancialAuditEngine, 
@@ -29,7 +29,7 @@ import {
     recommendPaymentSource,
     buildMonthlyPendingPaymentSuggestions,
     evaluateMonthlyReconciliation
-} from './financeEngine.js?v=9.9';
+} from './financeEngine.js?v=9.10';
 import { 
     renderInteractiveChart, 
     renderInteractiveHistoryChart, 
@@ -41,10 +41,10 @@ import {
     resetInteractiveHistoryZoom,
     zoomPerformanceChart,
     zoomHistoryChart
-} from './charts.js?v=9.9';
-import { exportAuditPDF } from './pdfReport.js?v=9.9';
-import { parseVisaStatement } from './statementImporter.js?v=9.9';
-import { renderChangelogTable } from './changelog.js?v=9.9';
+} from './charts.js?v=9.10';
+import { exportAuditPDF } from './pdfReport.js?v=9.10';
+import { parseVisaStatement } from './statementImporter.js?v=9.10';
+import { renderChangelogTable } from './changelog.js?v=9.10';
 
 let parsedStatementItems = [];
 
@@ -1271,9 +1271,9 @@ function buildAccuracyCategoryRowHTML(c, todayIso, showNatureTag = false) {
             animacion = 'fa-shake';
         }
         const [, m, d] = c.fechaVenc.split('-');
-        campanaHTML = `<span style="margin-left:8px; font-size:11px; color:${colorCampana}; font-weight:600;" title="Vence el ${escapeHTML(d)}/${escapeHTML(m)}"><i class="fa-solid fa-bell ${animacion}"></i> ${escapeHTML(d)}/${escapeHTML(m)}</span>`;
+        campanaHTML = `<span style="font-size:11px; color:${colorCampana}; font-weight:600;" title="Vence el ${escapeHTML(d)}/${escapeHTML(m)}"><i class="fa-solid fa-bell ${animacion}"></i> ${escapeHTML(d)}/${escapeHTML(m)}</span>`;
     } else if (c.fechaVenc && c.isPaid) {
-        campanaHTML = `<span style="margin-left:8px; font-size:11px; color:var(--primary); font-weight:600;" title="Pagado en el mes activo"><i class="fa-solid fa-circle-check"></i> Pagado</span>`;
+        campanaHTML = `<span style="font-size:11px; color:var(--primary); font-weight:600;" title="Pagado en el mes activo"><i class="fa-solid fa-circle-check"></i> Pagado</span>`;
     }
 
     const dif = c.meta - c.gasto;
@@ -1318,11 +1318,9 @@ function buildAccuracyCategoryRowHTML(c, todayIso, showNatureTag = false) {
 
     return `<tr>
         <td class="rag-popover-trigger" data-rag-cat="${safeCatAttr}" style="font-weight:600;">
-            <div style="display:flex; align-items:center; justify-content:space-between; width:100%; gap:8px;">
-                <span>${safeCatAttr}${naturePillHTML}<i class="fa-solid fa-circle-info rag-popover-hint" title="Ver detalle de gastos del mes"></i></span>
-                ${campanaHTML}
-            </div>
+            <span>${safeCatAttr}${naturePillHTML}<i class="fa-solid fa-circle-info rag-popover-hint" title="Ver detalle de gastos del mes"></i></span>
         </td>
+        <td style="text-align:center; white-space:nowrap;">${campanaHTML || '<span style="color:var(--text-muted); font-size:11px;">-</span>'}</td>
         <td style="text-align:right; white-space:nowrap;">$${c.meta.toLocaleString('es-AR')}</td>
         <td class="rag-popover-trigger" data-rag-cat="${safeCatAttr}" style="text-align:right; font-weight:700; white-space:nowrap;">
             <div>$${c.gasto.toLocaleString('es-AR')}</div>
@@ -1353,7 +1351,7 @@ function buildAccuracyGroupHeaderHTML(natKey, items) {
     const pctLabel = grpMeta > 0 ? `${((grpGasto / grpMeta) * 100).toFixed(1)}%` : (grpGasto > 0 ? 'Sin meta' : '0%');
 
     return `<tr class="rag-group-header-row" style="--group-accent: ${metaInfo.color};">
-        <td>
+        <td colspan="2">
             <div class="rag-group-title-wrap">
                 <i class="fa-solid ${metaInfo.icon}" style="color:${metaInfo.color};"></i>
                 <span>${escapeHTML(metaInfo.label)}</span>
@@ -1493,7 +1491,7 @@ function renderAccuracyTable(categoriesMes) {
     if (!tbody) return;
     tbody.innerHTML = "";
     if (!categoriesMes || categoriesMes.length === 0) { 
-        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--text-muted); padding:16px;">Sin registros ni presupuesto activo para este período.</td></tr>`; 
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:16px;">Sin registros ni presupuesto activo para este período.</td></tr>`; 
         return; 
     }
 
