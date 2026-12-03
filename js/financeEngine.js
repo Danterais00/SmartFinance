@@ -1,5 +1,5 @@
-import { state, CUENTAS_OPERATIVAS, CUENTAS_COMITENTES, CUENTAS_TARJETAS, resolveCategoryNature, getLocalDateString } from './state.js?v=9.10';
-import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.10';
+import { state, CUENTAS_OPERATIVAS, CUENTAS_COMITENTES, CUENTAS_TARJETAS, resolveCategoryNature, getLocalDateString } from './state.js?v=9.11';
+import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.11';
 
 /**
  * Generador estándar de UUID v4 compatible al 100% con el tipo de datos UUID de PostgreSQL.
@@ -307,10 +307,13 @@ export function computeProjectedAccountLiquidity({
         }
     });
 
-    // Primero reservar categorías con cuenta asignada explícita (solo saldo ARS)
+    // Primero reservar categorías con cuenta asignada explícita (solo saldo ARS; tarjetas no consumen liquidez operativa)
     pendingItems.forEach(item => {
         const targetAcc = item.rule.assignedAccount;
-        if (targetAcc && targetAcc !== 'AUTO' && freeTotalARS[targetAcc] !== undefined) {
+        const isAssignedCard = targetAcc && (cardAccounts || []).includes(targetAcc);
+        if (isAssignedCard) {
+            item.unreservedARS = 0;
+        } else if (targetAcc && targetAcc !== 'AUTO' && freeTotalARS[targetAcc] !== undefined) {
             const take = Math.min(Math.max(0, freeTotalARS[targetAcc]), item.remainingARS);
             freeTotalARS[targetAcc] -= take;
             reservedByCatARS[item.category] = (reservedByCatARS[item.category] || 0) + take;
@@ -407,7 +410,9 @@ export function recommendPaymentSource({
 
     let recommendedAccount = '';
 
-    if (rule.assignedAccount !== 'AUTO' && proj.freeTotalARS[rule.assignedAccount] !== undefined) {
+    if (isCardTarget) {
+        recommendedAccount = rule.assignedAccount;
+    } else if (rule.assignedAccount !== 'AUTO' && proj.freeTotalARS[rule.assignedAccount] !== undefined) {
         recommendedAccount = rule.assignedAccount;
     } else if (currency === 'ARS') {
         const covering = candidateAccounts.find(acc => (proj.freeTotalARS[acc] || 0) >= reqARS && reqARS > 0);
@@ -439,6 +444,7 @@ export function recommendPaymentSource({
     return {
         recommendedAccount,
         isConfiguredInSettings,
+        isCreditCard: isCardTarget,
         alternatives,
         reqARS,
         proj
@@ -465,7 +471,7 @@ export function buildMonthlyPendingPaymentSuggestions({
 
     const remainingFree = {};
     (accounts || []).forEach(acc => {
-        remainingFree[acc] = (parseFloat(balancesARS[acc]) || 0) + ((parseFloat(balancesUSD[acc]) || 0) * fx);
+        remainingFree[acc] = parseFloat(balancesARS[acc]) || 0;
     });
 
     const pendingCats = (budgets || [])
@@ -499,7 +505,11 @@ export function buildMonthlyPendingPaymentSuggestions({
         let statusType = 'ok';
         let message = '';
 
-        if (item.rule.assignedAccount !== 'AUTO' && remainingFree[item.rule.assignedAccount] !== undefined) {
+        if (item.rule.assignedAccount !== 'AUTO' && (cardAccounts || []).includes(item.rule.assignedAccount)) {
+            suggestedAccount = item.rule.assignedAccount;
+            statusType = 'card';
+            message = `Se imputa a ${suggestedAccount} (no consume liquidez operativa inmediata).`;
+        } else if (item.rule.assignedAccount !== 'AUTO' && remainingFree[item.rule.assignedAccount] !== undefined) {
             suggestedAccount = item.rule.assignedAccount;
             const avail = remainingFree[suggestedAccount];
             if (avail >= item.falta) {

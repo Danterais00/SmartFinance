@@ -5,6 +5,15 @@
 
 export const APP_CHANGELOG = [
     {
+        version: "v9.11",
+        fecha: "2026-12-03",
+        tipo: "REGLAS DE TARJETAS Y LIQUIDEZ ARS EN COBERTURA Y CARGA",
+        color: "var(--primary)",
+        icon: "fa-credit-card",
+        archivos: ["sw.js", "index.html", "css/styles.css", "js/app.js", "js/changelog.js", "js/financeEngine.js", "js/state.js"],
+        descripcion: "Corrección en el motor de sugerencias y cobertura de pagos pendientes (Mejora A): las categorías asignadas a Tarjeta de Crédito se reconocen y muestran directamente con su tarjeta sin descontar liquidez operativa; se corrige el recálculo de Libre ARS al cambiar categoría o importe en Cargar Gasto usando el gasto ejecutado real del mes; y se unifica Cobertura de Pagos Pendientes para operar exclusivamente sobre saldos en pesos (ARS)."
+    },
+    {
         version: "v9.10",
         fecha: "2026-12-02",
         tipo: "ENCABEZADO FECHA LÍMITE EN SEMÁFORO RAG",

@@ -1,4 +1,4 @@
-import { _supabase, fetchMarketData, TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.10';
+import { _supabase, fetchMarketData, TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.11';
 import { 
     state, 
     CUENTAS_OPERATIVAS, 
@@ -15,7 +15,7 @@ import {
     syncOfflineQueue, 
     fetchDynamicCategories,
     withAssetVersion 
-} from './state.js?v=9.10';
+} from './state.js?v=9.11';
 import { 
     calcularEstadoRAG, 
     executeFinancialAuditEngine, 
@@ -29,7 +29,7 @@ import {
     recommendPaymentSource,
     buildMonthlyPendingPaymentSuggestions,
     evaluateMonthlyReconciliation
-} from './financeEngine.js?v=9.10';
+} from './financeEngine.js?v=9.11';
 import { 
     renderInteractiveChart, 
     renderInteractiveHistoryChart, 
@@ -41,10 +41,10 @@ import {
     resetInteractiveHistoryZoom,
     zoomPerformanceChart,
     zoomHistoryChart
-} from './charts.js?v=9.10';
-import { exportAuditPDF } from './pdfReport.js?v=9.10';
-import { parseVisaStatement } from './statementImporter.js?v=9.10';
-import { renderChangelogTable } from './changelog.js?v=9.10';
+} from './charts.js?v=9.11';
+import { exportAuditPDF } from './pdfReport.js?v=9.11';
+import { parseVisaStatement } from './statementImporter.js?v=9.11';
+import { renderChangelogTable } from './changelog.js?v=9.11';
 
 let parsedStatementItems = [];
 
@@ -882,7 +882,8 @@ function renderMonthlyReconciliationUI() {
     }
 }
 
-function renderGastoFundingRecommendation(catGastosMap = {}) {
+function renderGastoFundingRecommendation(catGastosMap = null) {
+    const effectiveCatGastos = catGastosMap || state.cachedCatGastosMap || {};
     const box = document.getElementById('funding-recommendation-box');
     const sugCol = document.getElementById('box-uni-sugerencias');
     const splitRow = document.getElementById('cargar-main-split-row');
@@ -914,7 +915,7 @@ function renderGastoFundingRecommendation(catGastosMap = {}) {
         balancesARS: state.currentAccountBalancesARS,
         balancesUSD: state.currentAccountBalancesUSD,
         budgets: state.globalBudgetData,
-        catGastosMap,
+        catGastosMap: effectiveCatGastos,
         fundingConfig: cfg,
         cardAccounts: CUENTAS_TARJETAS,
         fxRate: TIPO_CAMBIO_PRESUPUESTO
@@ -930,14 +931,17 @@ function renderGastoFundingRecommendation(catGastosMap = {}) {
 
     const badgeClass = rec.isConfiguredInSettings ? 'funding-rec-badge is-configured' : 'funding-rec-badge';
     const accNameStyle = rec.isConfiguredInSettings ? 'style="color: var(--primary);"' : '';
+    const balancesLabel = rec.isCreditCard
+        ? 'Se imputa a tarjeta (no consume liquidez operativa)'
+        : `Libre ARS: $${recFreeARS} (Actual ARS: $${recCurrARS})`;
 
     box.style.display = 'flex';
     if (sugCol) sugCol.classList.add('has-active-rec');
     if (splitRow) splitRow.classList.add('has-side-rec');
     box.innerHTML = `
         <div class="funding-rec-top">
-            <span class="${badgeClass}"><i class="fa-solid fa-lightbulb"></i> Sugerida: <strong ${accNameStyle}>${escapeHTML(rec.recommendedAccount)}</strong></span>
-            <span class="funding-rec-balances">Libre ARS: $${recFreeARS} (Actual ARS: $${recCurrARS})</span>
+            <span class="${badgeClass}"><i class="fa-solid ${rec.isCreditCard ? 'fa-credit-card' : 'fa-lightbulb'}"></i> Sugerida: <strong ${accNameStyle}>${escapeHTML(rec.recommendedAccount)}</strong></span>
+            <span class="funding-rec-balances">${balancesLabel}</span>
         </div>
         ${altButtonsHTML ? `<div class="funding-alt-row"><span class="funding-alt-label">Alternativas:</span>${altButtonsHTML}</div>` : `<div class="funding-alt-label">Sin otras cuentas con saldo actual en pesos.</div>`}
     `;
@@ -947,7 +951,7 @@ function renderGastoFundingRecommendation(catGastosMap = {}) {
             const pick = btn.getAttribute('data-pick-acc');
             if (origenEl && pick) {
                 origenEl.value = pick;
-                renderGastoFundingRecommendation(catGastosMap);
+                renderGastoFundingRecommendation(effectiveCatGastos);
             }
         });
     });
@@ -978,10 +982,12 @@ function renderMonthlyPaymentCoverageSuggestions(catGastosMap = {}) {
 
     listContainer.innerHTML = suggestions.map(s => {
         const isShort = s.statusType === 'shortfall';
-        const statusColor = isShort ? 'var(--warning)' : 'var(--primary)';
-        const statusIcon = isShort ? 'fa-triangle-exclamation' : 'fa-circle-check';
+        const isCard = s.statusType === 'card';
+        const statusColor = isCard ? 'var(--blue)' : (isShort ? 'var(--warning)' : 'var(--primary)');
+        const statusIcon = isCard ? 'fa-credit-card' : (isShort ? 'fa-triangle-exclamation' : 'fa-circle-check');
+        const rowClass = isCard ? 'is-card' : (isShort ? 'is-shortfall' : 'is-ok');
         return `
-            <div class="coverage-suggestion-row ${isShort ? 'is-shortfall' : 'is-ok'}">
+            <div class="coverage-suggestion-row ${rowClass}">
                 <div class="coverage-suggestion-main">
                     <span class="coverage-cat-name">${escapeHTML(s.category)}</span>
                     <span class="coverage-cat-amount">Falta: <strong>$${Math.round(s.falta).toLocaleString('es-AR')}</strong></span>
@@ -1191,6 +1197,7 @@ function recalculateFinancialMetrics() {
         }
     });
 
+    state.cachedCatGastosMap = catGastosMap;
     renderBudgetExecutionSummary(categoriesMes);
     renderAccuracyTable(categoriesMes);
     renderMonthlyPaymentCoverageSuggestions(catGastosMap);
