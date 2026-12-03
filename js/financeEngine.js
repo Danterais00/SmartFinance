@@ -1,5 +1,5 @@
-import { state, CUENTAS_OPERATIVAS, CUENTAS_COMITENTES, CUENTAS_TARJETAS, resolveCategoryNature, getLocalDateString } from './state.js?v=9.11';
-import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.11';
+import { state, CUENTAS_OPERATIVAS, CUENTAS_COMITENTES, CUENTAS_TARJETAS, resolveCategoryNature, getLocalDateString } from './state.js?v=9.13';
+import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.13';
 
 /**
  * Generador estándar de UUID v4 compatible al 100% con el tipo de datos UUID de PostgreSQL.
@@ -114,7 +114,7 @@ export function evaluateCommitmentsAndAlerts({
             const isMesActivo = (t.fecha && t.fecha.substring(0, 7) === activeMonth);
             if (!isMesActivo) return;
 
-            const tMonto = parseFloat(t.monto) || 0;
+            const tMontoARS = convertTransactionToARS(t);
             const tDesc = (t.descripcion || '').toLowerCase();
             const tCat = (t.categoria || '').toLowerCase();
             const tCuenta = (t.cuenta || '').toLowerCase();
@@ -127,13 +127,13 @@ export function evaluateCommitmentsAndAlerts({
                 );
 
                 if (matchPagoTarjeta) {
-                    totalPagadoDetectado += Math.abs(tMonto);
+                    totalPagadoDetectado += Math.abs(tMontoARS);
                     if (!fechaPagoDetectada || t.fecha > fechaPagoDetectada) fechaPagoDetectada = t.fecha;
                 }
             } else {
                 const matchCat = (tCat === bNombreLower);
                 if (t.tipo === 'gasto' && matchCat) {
-                    totalPagadoDetectado += Math.abs(tMonto);
+                    totalPagadoDetectado += tMontoARS;
                     if (!fechaPagoDetectada || t.fecha > fechaPagoDetectada) fechaPagoDetectada = t.fecha;
                 }
             }
@@ -215,7 +215,8 @@ export function normalizeFundingRulesConfig(rawConfig, accountsList = [], catego
         const mappedCardAcc = mergedCardMap[catName] || '';
 
         let assignedAccount = existing.assignedAccount || (isCardCat ? mappedCardAcc : 'AUTO');
-        if (assignedAccount !== 'AUTO' && !allAccounts.includes(assignedAccount)) {
+        const isValidAssigned = allAccounts.includes(assignedAccount) || (cardAccounts || []).includes(assignedAccount);
+        if (assignedAccount !== 'AUTO' && !isValidAssigned) {
             assignedAccount = 'AUTO';
         }
 
@@ -415,7 +416,13 @@ export function recommendPaymentSource({
     } else if (rule.assignedAccount !== 'AUTO' && proj.freeTotalARS[rule.assignedAccount] !== undefined) {
         recommendedAccount = rule.assignedAccount;
     } else if (currency === 'ARS') {
-        const covering = candidateAccounts.find(acc => (proj.freeTotalARS[acc] || 0) >= reqARS && reqARS > 0);
+        const reservedForThisCat = proj.reservedByCatARS[categoryName] || 0;
+        const effectiveReqARS = Math.max(0, reqARS - reservedForThisCat);
+        const covering = candidateAccounts.find(acc =>
+            (proj.currentARS[acc] || 0) >= reqARS &&
+            (proj.freeTotalARS[acc] || 0) >= effectiveReqARS &&
+            reqARS > 0
+        );
         if (covering) {
             recommendedAccount = covering;
         } else {

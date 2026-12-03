@@ -5,6 +5,24 @@
 
 export const APP_CHANGELOG = [
     {
+        version: "v9.13",
+        fecha: "2026-12-03",
+        tipo: "CORRECCIÓN DE CÁLCULOS EN INVERSIONES, USD Y SUGERENCIAS",
+        color: "var(--primary)",
+        icon: "fa-calculator",
+        archivos: ["sw.js", "index.html", "js/app.js", "js/changelog.js", "js/financeEngine.js", "js/state.js"],
+        descripcion: "Corrección de 3 fallas de lógica: 1) los rendimientos negativos de inversiones ahora restan en Rendimiento Mes y netean contra Ingresos Mes en lugar de sumar como gasto; 2) los compromisos pagados en USD se convierten a ARS y respetan reintegros; 3) al sugerir cuenta en Cargar Gasto ya no se descuenta dos veces el monto reservado de la misma categoría."
+    },
+    {
+        version: "v9.12",
+        fecha: "2026-12-03",
+        tipo: "HOTFIX VALIDACIÓN DE TARJETAS EN NORMALIZADOR DE REGLAS",
+        color: "var(--primary)",
+        icon: "fa-wrench",
+        archivos: ["sw.js", "index.html", "js/changelog.js", "js/financeEngine.js", "js/state.js"],
+        descripcion: "Corrección en normalizeFundingRulesConfig (js/financeEngine.js): se valida la cuenta asignada contemplando también cardAccounts (Tarjetas de Crédito) para evitar que las categorías asignadas a tarjeta se reseteen a 'AUTO' al calcular Cobertura de Pagos Pendientes y Sugerencias de Carga."
+    },
+    {
         version: "v9.11",
         fecha: "2026-12-03",
         tipo: "REGLAS DE TARJETAS Y LIQUIDEZ ARS EN COBERTURA Y CARGA",
