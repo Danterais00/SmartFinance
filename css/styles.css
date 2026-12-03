@@ -1036,6 +1036,9 @@ td:nth-child(3) { white-space: nowrap !important; }
 .coverage-suggestion-row.is-shortfall {
     border-left-color: var(--warning);
 }
+.coverage-suggestion-row.is-card {
+    border-left-color: var(--blue);
+}
 .coverage-suggestion-main {
     display: flex;
     align-items: center;
