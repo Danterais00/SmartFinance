@@ -340,8 +340,8 @@ body { background-color: var(--bg-main); color: var(--text-main); min-height: 10
     font-weight: 700;
 }
 .liquidity-pie-svg {
-    max-width: 215px;
-    max-height: 215px;
+    max-width: 245px;
+    max-height: 245px;
 }
 
 /* 4. SECCIÓN DISTRIBUCIÓN DE LIQUIDEZ OPERATIVA (COMPACTA) */
@@ -479,11 +479,11 @@ body { background-color: var(--bg-main); color: var(--text-main); min-height: 10
     }
 
     #view-inicio .svg-pie-container {
-        max-height: 185px !important;
+        max-height: 235px !important;
     }
     #view-inicio .liquidity-pie-svg {
-        max-width: 185px !important;
-        max-height: 185px !important;
+        max-width: 235px !important;
+        max-height: 235px !important;
     }
     #view-inicio .legend-grid {
         max-height: 185px !important;
