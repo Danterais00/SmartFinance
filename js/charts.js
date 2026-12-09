@@ -1,6 +1,6 @@
-import { state, CUENTAS_COMITENTES, resolveCategoryNature, escapeHTML, getLocalDateString } from './state.js?v=9.15';
-import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.15';
-import { convertTransactionToARS, isComputableBudgetExpense } from './financeEngine.js?v=9.15';
+import { state, CUENTAS_COMITENTES, resolveCategoryNature, escapeHTML, getLocalDateString } from './state.js?v=9.16';
+import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.16';
+import { convertTransactionToARS, isComputableBudgetExpense } from './financeEngine.js?v=9.16';
 
 const performanceCharts = {
     FIJO: null,
@@ -162,7 +162,7 @@ export function renderPortfolioPieChart(balancesARS, balancesUSD = {}) {
 
     const accounts = [
         { name: 'Santander', color: '#ef4444' },
-        { name: 'Efectivo', color: '#10b981' },
+        { name: 'Efectivo', color: '#ec4899' },
         { name: 'Mercado Pago Dante', color: '#3b82f6' },
         { name: 'Mercado Pago Lore', color: '#a855f7' },
         { name: 'Galicia', color: '#f59e0b' }

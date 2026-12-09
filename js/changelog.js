@@ -5,6 +5,15 @@
 
 export const APP_CHANGELOG = [
     {
+        version: "v9.16",
+        fecha: "2026-12-09",
+        tipo: "CAMBIO DE COLOR DE EFECTIVO A FUCSIA",
+        color: "#ec4899",
+        icon: "fa-palette",
+        archivos: ["sw.js", "index.html", "js/charts.js", "js/changelog.js", "js/state.js"],
+        descripcion: "Cambio del color asignado a 'Efectivo' en el gráfico Donut y leyenda de 'Distribución de Liquidez Operativa' de verde (#10b981) a fucsia (#ec4899) para diferenciarlo visualmente de las barras de progreso presupuestario."
+    },
+    {
         version: "v9.15",
         fecha: "2026-12-09",
         tipo: "AJUSTE DE TAMAÑO Y GROSOR EN GRÁFICO DE LIQUIDEZ",
