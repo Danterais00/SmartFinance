@@ -5,6 +5,15 @@
 
 export const APP_CHANGELOG = [
     {
+        version: "v9.15",
+        fecha: "2026-12-09",
+        tipo: "AJUSTE DE TAMAÑO Y GROSOR EN GRÁFICO DE LIQUIDEZ",
+        color: "var(--blue)",
+        icon: "fa-chart-pie",
+        archivos: ["sw.js", "index.html", "css/styles.css", "js/charts.js", "js/changelog.js", "js/state.js"],
+        descripcion: "Incremento del diámetro y grosor del anillo en el gráfico Donut de 'Distribución de Liquidez Operativa' en la pantalla de Inicio para mejorar su presencia visual, manteniendo intactos el resto del formato, la leyenda y la vista sin scroll."
+    },
+    {
         version: "v9.14",
         fecha: "2026-12-09",
         tipo: "EJECUCIÓN PRESUPUESTARIA PARCIAL EN INICIO",

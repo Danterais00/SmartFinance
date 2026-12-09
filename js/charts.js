@@ -1,6 +1,6 @@
-import { state, CUENTAS_COMITENTES, resolveCategoryNature, escapeHTML, getLocalDateString } from './state.js?v=9.14';
-import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.14';
-import { convertTransactionToARS, isComputableBudgetExpense } from './financeEngine.js?v=9.14';
+import { state, CUENTAS_COMITENTES, resolveCategoryNature, escapeHTML, getLocalDateString } from './state.js?v=9.15';
+import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.15';
+import { convertTransactionToARS, isComputableBudgetExpense } from './financeEngine.js?v=9.15';
 
 const performanceCharts = {
     FIJO: null,
@@ -188,7 +188,7 @@ export function renderPortfolioPieChart(balancesARS, balancesUSD = {}) {
     });
 
     const size = 230;
-    const strokeWidth = 28;
+    const strokeWidth = 38;
     const radius = (size - strokeWidth) / 2;
     const circumference = 2 * Math.PI * radius;
     let accumulatedOffset = 0;
