@@ -36,10 +36,10 @@
     <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
 
     <!-- Hoja de Estilos con control de versión de caché -->
-    <link rel="stylesheet" href="css/styles.css?v=9.13">
+    <link rel="stylesheet" href="css/styles.css?v=9.14">
 
     <!-- Script Modular Orquestador -->
-    <script type="module" src="js/app.js?v=9.13"></script>
+    <script type="module" src="js/app.js?v=9.14"></script>
 </head>
 <body>
 
@@ -50,7 +50,7 @@
     <div id="login-screen">
         <div class="brand" style="margin-bottom: 24px;">
             <h1>Smart<span>Finance</span></h1>
-            <span class="app-ver-tag">PWA CONSOLE V9.13</span>
+            <span class="app-ver-tag">PWA CONSOLE V9.14</span>
         </div>
         <form id="form-auth-login">
             <div class="input-group">
@@ -155,6 +155,17 @@
                 </div>
 
                 <div class="home-budget-kpis-grid" id="budget-global-kpis-container"></div>
+            </section>
+
+            <!-- BLOQUE 3B: EJECUCIÓN PRESUPUESTARIA PARCIAL -->
+            <section class="section-box home-budget-partial-banner" id="budget-partial-banner">
+                <div class="budget-progress-header">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <span class="macro-indicator-bar"></span>
+                        <h3>EJECUCIÓN PRESUPUESTARIA PARCIAL</h3>
+                    </div>
+                </div>
+                <div class="home-budget-partial-grid" id="budget-partial-grid-container"></div>
             </section>
 
             <!-- BLOQUE 4: DISTRIBUCIÓN DE LIQUIDEZ OPERATIVA -->
