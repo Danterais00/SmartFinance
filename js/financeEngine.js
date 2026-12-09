@@ -1,5 +1,5 @@
-import { state, CUENTAS_OPERATIVAS, CUENTAS_COMITENTES, CUENTAS_TARJETAS, resolveCategoryNature, getLocalDateString } from './state.js?v=9.13';
-import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.13';
+import { state, CUENTAS_OPERATIVAS, CUENTAS_COMITENTES, CUENTAS_TARJETAS, resolveCategoryNature, getLocalDateString } from './state.js?v=9.14';
+import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.14';
 
 /**
  * Generador estándar de UUID v4 compatible al 100% con el tipo de datos UUID de PostgreSQL.

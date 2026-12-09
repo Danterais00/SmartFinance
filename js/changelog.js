@@ -5,6 +5,15 @@
 
 export const APP_CHANGELOG = [
     {
+        version: "v9.14",
+        fecha: "2026-12-09",
+        tipo: "EJECUCIÓN PRESUPUESTARIA PARCIAL EN INICIO",
+        color: "var(--blue)",
+        icon: "fa-bars-progress",
+        archivos: ["sw.js", "index.html", "css/styles.css", "js/app.js", "js/charts.js", "js/changelog.js", "js/state.js"],
+        descripcion: "Incorporación de la sección 'Ejecución Presupuestaria Parcial' en Inicio con 3 columnas (Compromisos Fijos, Variables Esenciales y Variables Discrecionales), mostrando porcentaje de avance, barra semaforizada RAG y monto ejecutado/presupuestado; ajuste proporcional del bloque 'Distribución de Liquidez Operativa' para mantener la vista de escritorio sin scroll."
+    },
+    {
         version: "v9.13",
         fecha: "2026-12-03",
         tipo: "CORRECCIÓN DE CÁLCULOS EN INVERSIONES, USD Y SUGERENCIAS",

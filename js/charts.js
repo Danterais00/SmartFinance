@@ -1,6 +1,6 @@
-import { state, CUENTAS_COMITENTES, resolveCategoryNature, escapeHTML, getLocalDateString } from './state.js?v=9.13';
-import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.13';
-import { convertTransactionToARS, isComputableBudgetExpense } from './financeEngine.js?v=9.13';
+import { state, CUENTAS_COMITENTES, resolveCategoryNature, escapeHTML, getLocalDateString } from './state.js?v=9.14';
+import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.14';
+import { convertTransactionToARS, isComputableBudgetExpense } from './financeEngine.js?v=9.14';
 
 const performanceCharts = {
     FIJO: null,
@@ -224,7 +224,7 @@ export function renderPortfolioPieChart(balancesARS, balancesUSD = {}) {
     const formattedTotalUSD = `${totalNetUSD < 0 ? '-' : ''}u$d ${Math.abs(totalNetUSD).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
     container.innerHTML = `
-        <svg viewBox="0 0 ${size} ${size}" style="width: 100%; height: 100%; max-width: 245px; max-height: 245px; transform: rotate(-90deg); overflow: visible;">
+        <svg class="liquidity-pie-svg" viewBox="0 0 ${size} ${size}" style="width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible;">
             ${circlesHTML}
             <g style="transform: rotate(90deg); transform-origin: ${size/2}px ${size/2}px;">
                 <text 

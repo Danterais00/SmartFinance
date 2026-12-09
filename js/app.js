@@ -1,4 +1,4 @@
-import { _supabase, fetchMarketData, TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.13';
+import { _supabase, fetchMarketData, TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.14';
 import { 
     state, 
     CUENTAS_OPERATIVAS, 
@@ -15,7 +15,7 @@ import {
     syncOfflineQueue, 
     fetchDynamicCategories,
     withAssetVersion 
-} from './state.js?v=9.13';
+} from './state.js?v=9.14';
 import { 
     calcularEstadoRAG, 
     executeFinancialAuditEngine, 
@@ -29,7 +29,7 @@ import {
     recommendPaymentSource,
     buildMonthlyPendingPaymentSuggestions,
     evaluateMonthlyReconciliation
-} from './financeEngine.js?v=9.13';
+} from './financeEngine.js?v=9.14';
 import { 
     renderInteractiveChart, 
     renderInteractiveHistoryChart, 
@@ -41,10 +41,10 @@ import {
     resetInteractiveHistoryZoom,
     zoomPerformanceChart,
     zoomHistoryChart
-} from './charts.js?v=9.13';
-import { exportAuditPDF } from './pdfReport.js?v=9.13';
-import { parseVisaStatement } from './statementImporter.js?v=9.13';
-import { renderChangelogTable } from './changelog.js?v=9.13';
+} from './charts.js?v=9.14';
+import { exportAuditPDF } from './pdfReport.js?v=9.14';
+import { parseVisaStatement } from './statementImporter.js?v=9.14';
+import { renderChangelogTable } from './changelog.js?v=9.14';
 
 let parsedStatementItems = [];
 
@@ -1267,6 +1267,45 @@ function renderBudgetExecutionSummary(categoriesMes) {
             <span class="micro-kpi-val" style="color: ${dispColor};">${dispSign}$${Math.round(Math.abs(diferencia)).toLocaleString('es-AR')}</span>
         </div>
     `;
+
+    const partialContainer = document.getElementById('budget-partial-grid-container');
+    if (partialContainer) {
+        const groups = ['FIJO', 'ESENCIAL', 'DISCRECIONAL'];
+        partialContainer.innerHTML = groups.map(natKey => {
+            const metaInfo = NATURALEZA_META[natKey] || { label: natKey, color: 'var(--blue)' };
+            const grpItems = (categoriesMes || []).filter(c => resolveCategoryNature(c.nombre, c.naturaleza, c.fechaVenc) === natKey);
+            const grpMeta = grpItems.reduce((acc, c) => acc + (parseFloat(c.meta) || 0), 0);
+            const grpGasto = grpItems.reduce((acc, c) => acc + (parseFloat(c.gasto) || 0), 0);
+            const grpRag = calcularEstadoRAG(grpMeta, grpGasto);
+            const grpBarColor = grpRag === 'Target' ? 'var(--primary)' : (grpRag === 'Riesgo' ? 'var(--warning)' : 'var(--danger)');
+
+            let grpPct = 0;
+            let grpPctLabel = '0,0%';
+            if (grpMeta > 0) {
+                grpPct = (grpGasto / grpMeta) * 100;
+                grpPctLabel = `${grpPct.toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+            } else if (grpGasto > 0) {
+                grpPct = 100;
+                grpPctLabel = 'Sin meta';
+            }
+            const grpBarWidth = Math.min(100, Math.max(0, grpPct));
+
+            return `
+                <div class="partial-budget-col" style="--partial-accent: ${metaInfo.color};">
+                    <div class="partial-budget-top">
+                        <span class="partial-budget-name"><span class="partial-accent-dot"></span>${escapeHTML(metaInfo.label)}</span>
+                        <span class="partial-budget-pct" style="color: ${grpBarColor};">${grpPctLabel}</span>
+                    </div>
+                    <div class="partial-progress-track">
+                        <div class="partial-progress-fill" style="width: ${grpBarWidth}%; background-color: ${grpBarColor};"></div>
+                    </div>
+                    <div class="partial-budget-amounts">
+                        <strong>$${Math.round(grpGasto).toLocaleString('es-AR')}</strong> <span>/ $${Math.round(grpMeta).toLocaleString('es-AR')}</span>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
 }
 
 function buildAccuracyCategoryRowHTML(c, todayIso, showNatureTag = false) {
