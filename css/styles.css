@@ -200,9 +200,9 @@ body { background-color: var(--bg-main); color: var(--text-main); min-height: 10
     transition: transform 0.2s ease, border-color 0.2s ease; 
 }
 .card:hover { border-color: rgba(59, 130, 246, 0.4) !important; transform: translateY(-2px); }
-.card-title { font-size: 9.5px; color: var(--text-muted); text-transform: uppercase; font-weight: 700; letter-spacing: 0.5px; }
+.card-title { font-size: 10px; color: var(--text-muted); text-transform: uppercase; font-weight: 700; letter-spacing: 0.5px; }
 .card-value { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 1px; height: 100%; overflow: hidden; margin-top: 2px; }
-.card-value .main-val { font-size: clamp(15px, 1.55vw, 18.5px); font-weight: 700; font-family: 'Urbanist'; display: block; line-height: 1.2; white-space: nowrap; }
+.card-value .main-val { font-size: 14.5px; font-weight: 700; font-family: 'Urbanist'; display: block; line-height: 1.2; white-space: nowrap; }
 .card-value .sub-val { font-size: clamp(9.5px, 0.95vw, 11px); font-family: 'Urbanist'; display: block; line-height: 1.15; min-height: 13px; white-space: nowrap; font-weight: 700; }
 
 /* 3. BANNER DE EJECUCIÓN PRESUPUESTARIA GLOBAL EN INICIO */
@@ -238,6 +238,12 @@ body { background-color: var(--bg-main); color: var(--text-main); min-height: 10
     justify-content: space-between !important;
     gap: 6px !important;
     flex-wrap: wrap !important;
+}
+.home-budget-kpis-grid .micro-kpi-title {
+    font-size: 10px !important;
+}
+.home-budget-kpis-grid .micro-kpi-val {
+    font-size: 14.5px !important;
 }
 @media (max-width: 640px) {
     .home-budget-kpis-grid {
@@ -291,7 +297,7 @@ body { background-color: var(--bg-main); color: var(--text-main); min-height: 10
     gap: 6px;
 }
 .partial-budget-name {
-    font-size: 9.5px;
+    font-size: 10px;
     font-weight: 700;
     color: var(--text-muted);
     text-transform: uppercase;
@@ -311,7 +317,7 @@ body { background-color: var(--bg-main); color: var(--text-main); min-height: 10
     flex-shrink: 0;
 }
 .partial-budget-pct {
-    font-size: 11.5px;
+    font-size: 14.5px;
     font-weight: 800;
     font-family: 'Urbanist', sans-serif;
     white-space: nowrap;
@@ -329,7 +335,7 @@ body { background-color: var(--bg-main); color: var(--text-main); min-height: 10
     transition: width 0.4s ease, background-color 0.3s ease;
 }
 .partial-budget-amounts {
-    font-size: 10.5px;
+    font-size: 14.5px;
     font-family: 'Urbanist', sans-serif;
     color: var(--text-muted);
     text-align: right;
