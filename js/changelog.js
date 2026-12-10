@@ -5,6 +5,15 @@
 
 export const APP_CHANGELOG = [
     {
+        version: "v9.17",
+        fecha: "2026-12-09",
+        tipo: "UNIFICACIÓN TIPOGRÁFICA EN INICIO",
+        color: "var(--blue)",
+        icon: "fa-text-height",
+        archivos: ["sw.js", "index.html", "css/styles.css", "js/changelog.js", "js/state.js"],
+        descripcion: "Unificación de tamaños tipográficos en las tarjetas principales de Inicio (KPIs mensuales, Ejecución Presupuestaria Global y Ejecución Presupuestaria Parcial): todos los títulos en 10px y todos los valores numéricos en 14.5px, conservando sus colores originales."
+    },
+    {
         version: "v9.16",
         fecha: "2026-12-09",
         tipo: "CAMBIO DE COLOR DE EFECTIVO A FUCSIA",
