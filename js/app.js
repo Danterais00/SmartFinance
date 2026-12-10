@@ -1,4 +1,4 @@
-import { _supabase, fetchMarketData, TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.17';
+import { _supabase, fetchMarketData, TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.18';
 import { 
     state, 
     CUENTAS_OPERATIVAS, 
@@ -15,7 +15,7 @@ import {
     syncOfflineQueue, 
     fetchDynamicCategories,
     withAssetVersion 
-} from './state.js?v=9.17';
+} from './state.js?v=9.18';
 import { 
     calcularEstadoRAG, 
     executeFinancialAuditEngine, 
@@ -29,7 +29,7 @@ import {
     recommendPaymentSource,
     buildMonthlyPendingPaymentSuggestions,
     evaluateMonthlyReconciliation
-} from './financeEngine.js?v=9.17';
+} from './financeEngine.js?v=9.18';
 import { 
     renderInteractiveChart, 
     renderInteractiveHistoryChart, 
@@ -41,10 +41,10 @@ import {
     resetInteractiveHistoryZoom,
     zoomPerformanceChart,
     zoomHistoryChart
-} from './charts.js?v=9.17';
-import { exportAuditPDF } from './pdfReport.js?v=9.17';
-import { parseVisaStatement } from './statementImporter.js?v=9.17';
-import { renderChangelogTable } from './changelog.js?v=9.17';
+} from './charts.js?v=9.18';
+import { exportAuditPDF } from './pdfReport.js?v=9.18';
+import { parseVisaStatement } from './statementImporter.js?v=9.18';
+import { renderChangelogTable } from './changelog.js?v=9.18';
 
 let parsedStatementItems = [];
 
@@ -1386,7 +1386,7 @@ function buildAccuracyCategoryRowHTML(c, todayIso, showNatureTag = false) {
     </tr>`;
 }
 
-function buildAccuracyGroupHeaderHTML(natKey, items) {
+function buildAccuracyGroupHeaderHTML(natKey, items, isExpanded = false) {
     const metaInfo = NATURALEZA_META[natKey] || NATURALEZA_META.DISCRECIONAL;
     const grpMeta = items.reduce((acc, c) => acc + (parseFloat(c.meta) || 0), 0);
     const grpGasto = items.reduce((acc, c) => acc + (parseFloat(c.gasto) || 0), 0);
@@ -1400,8 +1400,10 @@ function buildAccuracyGroupHeaderHTML(natKey, items) {
 
     const pctGroup = grpMeta > 0 ? Math.min(100, Math.max(0, (grpGasto / grpMeta) * 100)) : (grpGasto > 0 ? 100 : 0);
     const pctLabel = grpMeta > 0 ? `${((grpGasto / grpMeta) * 100).toFixed(1)}%` : (grpGasto > 0 ? 'Sin meta' : '0%');
+    const arrowGlyph = isExpanded ? '▾' : '▸';
+    const safeNatKey = escapeHTML(natKey);
 
-    return `<tr class="rag-group-header-row" style="--group-accent: ${metaInfo.color};">
+    return `<tr class="rag-group-header-row ${isExpanded ? 'is-expanded' : 'is-collapsed'}" data-rag-group="${safeNatKey}" role="button" tabindex="0" aria-expanded="${isExpanded ? 'true' : 'false'}" style="--group-accent: ${metaInfo.color};" title="${isExpanded ? 'Clic para colapsar grupo' : 'Clic para desplegar categorías'}">
         <td colspan="2">
             <div class="rag-group-title-wrap">
                 <i class="fa-solid ${metaInfo.icon}" style="color:${metaInfo.color};"></i>
@@ -1418,7 +1420,7 @@ function buildAccuracyGroupHeaderHTML(natKey, items) {
         </td>
         <td style="text-align:right; white-space:nowrap;">${dispHTML}</td>
         <td style="text-align:center;"><span style="color:${badgeColor}; font-weight:800;">● ${escapeHTML(grpEstado)}</span></td>
-        <td style="text-align:center; font-size:10.5px; color:var(--text-muted); font-weight:700;">${pctLabel}</td>
+        <td style="text-align:center; font-size:10.5px; color:var(--text-muted); font-weight:700;"><span class="rag-group-pct-toggle"><span>${pctLabel}</span><span class="rag-group-arrow" aria-hidden="true">${arrowGlyph}</span></span></td>
     </tr>`;
 }
 
@@ -1558,15 +1560,27 @@ function renderAccuracyTable(categoriesMes) {
     let rowsHTML = '';
 
     if (mode === 'NATURALEZA') {
+        if (!(state.ragExpandedGroups instanceof Set)) {
+            state.ragExpandedGroups = new Set();
+        }
         const order = ['FIJO', 'ESENCIAL', 'DISCRECIONAL'];
+        let renderedGroups = 0;
         order.forEach(natKey => {
             const groupItems = sortCategoriesByNature(categoriesMes, natKey);
             if (groupItems.length === 0) return;
 
-            rowsHTML += buildAccuracyGroupHeaderHTML(natKey, groupItems);
-            groupItems.forEach(c => {
-                rowsHTML += buildAccuracyCategoryRowHTML(c, todayIso, false);
-            });
+            if (renderedGroups > 0) {
+                rowsHTML += `<tr class="rag-group-spacer" aria-hidden="true"><td colspan="7"></td></tr>`;
+            }
+            renderedGroups++;
+
+            const isExpanded = state.ragExpandedGroups.has(natKey);
+            rowsHTML += buildAccuracyGroupHeaderHTML(natKey, groupItems, isExpanded);
+            if (isExpanded) {
+                groupItems.forEach(c => {
+                    rowsHTML += buildAccuracyCategoryRowHTML(c, todayIso, false);
+                });
+            }
         });
     } else if (mode === 'SEMAFORO') {
         const sortedList = [...categoriesMes].sort((a, b) => {
@@ -1589,7 +1603,35 @@ function renderAccuracyTable(categoriesMes) {
     tbody.innerHTML = rowsHTML;
 
     if (!tbody.dataset.eventsBound) {
+        const toggleRagGroup = (natKey) => {
+            if (!natKey) return;
+            if (!(state.ragExpandedGroups instanceof Set)) {
+                state.ragExpandedGroups = new Set();
+            }
+            if (state.ragExpandedGroups.has(natKey)) {
+                state.ragExpandedGroups.delete(natKey);
+            } else {
+                state.ragExpandedGroups.add(natKey);
+            }
+            renderAccuracyTable(state.cachedCategoriesDataForChart);
+        };
+
+        tbody.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                const groupRow = e.target.closest('.rag-group-header-row');
+                if (groupRow) {
+                    e.preventDefault();
+                    toggleRagGroup(groupRow.getAttribute('data-rag-group'));
+                }
+            }
+        });
+
         tbody.addEventListener('click', (e) => {
+            const groupRow = e.target.closest('.rag-group-header-row');
+            if (groupRow) {
+                toggleRagGroup(groupRow.getAttribute('data-rag-group'));
+                return;
+            }
             const editBtn = e.target.closest('.btn-edit-budget');
             if (editBtn) {
                 const cat = editBtn.getAttribute('data-cat');

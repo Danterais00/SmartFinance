@@ -5,6 +5,15 @@
 
 export const APP_CHANGELOG = [
     {
+        version: "v9.18",
+        fecha: "2026-12-10",
+        tipo: "GRUPOS COLAPSABLES EN RAG Y TIPOGRAFÍA URBANIST UNIFICADA",
+        color: "var(--primary)",
+        icon: "fa-layer-group",
+        archivos: ["sw.js", "index.html", "css/styles.css", "js/app.js", "js/changelog.js", "js/state.js"],
+        descripcion: "1) En Reportes -> Presupuestos & RAG, los 3 grupos por naturaleza (Compromisos Fijos, Variables Esenciales y Variables Discrecionales) inician colapsados con separación visual entre barras, permitiendo desplegar varios a la vez mediante clic con indicador de flecha (▸ / ▾) junto al porcentaje y conservando el estado abierto tras ediciones o cambios de mes; 2) Unificación de la fuente Urbanist (700) en todos los números de las tarjetas y ejecución presupuestaria de Inicio."
+    },
+    {
         version: "v9.17",
         fecha: "2026-12-09",
         tipo: "UNIFICACIÓN TIPOGRÁFICA EN INICIO",

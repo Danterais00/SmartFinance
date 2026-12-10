@@ -154,6 +154,7 @@ export const state = {
     selectedCategoryHistoryName: null,
     selectedCategoryHistoryRange: 6,
     ragViewMode: localStorage.getItem('sf_rag_view_mode') || 'NATURALEZA',
+    ragExpandedGroups: new Set(),
     fundingRulesConfig: {
         priorityOrder: ['Efectivo', 'Mercado Pago Dante', 'Mercado Pago Lore', 'Santander', 'Galicia'],
         categoryRules: {},
@@ -173,7 +174,7 @@ export const state = {
 /**
  * Sanitiza cadenas de texto antes de inyectarlas en el DOM (Protección XSS)
  */
-export const APP_VERSION = '9.17';
+export const APP_VERSION = '9.18';
 
 export function withAssetVersion(assetPath) {
     if (!assetPath || typeof assetPath !== 'string') return assetPath;

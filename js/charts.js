@@ -1,6 +1,6 @@
-import { state, CUENTAS_COMITENTES, resolveCategoryNature, escapeHTML, getLocalDateString } from './state.js?v=9.17';
-import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.17';
-import { convertTransactionToARS, isComputableBudgetExpense } from './financeEngine.js?v=9.17';
+import { state, CUENTAS_COMITENTES, resolveCategoryNature, escapeHTML, getLocalDateString } from './state.js?v=9.18';
+import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.18';
+import { convertTransactionToARS, isComputableBudgetExpense } from './financeEngine.js?v=9.18';
 
 const performanceCharts = {
     FIJO: null,
