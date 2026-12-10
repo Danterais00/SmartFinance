@@ -202,7 +202,7 @@ body { background-color: var(--bg-main); color: var(--text-main); min-height: 10
 .card:hover { border-color: rgba(59, 130, 246, 0.4) !important; transform: translateY(-2px); }
 .card-title { font-size: 10px; color: var(--text-muted); text-transform: uppercase; font-weight: 700; letter-spacing: 0.5px; }
 .card-value { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 1px; height: 100%; overflow: hidden; margin-top: 2px; }
-.card-value .main-val { font-size: 14.5px; font-weight: 700; font-family: 'Urbanist'; display: block; line-height: 1.2; white-space: nowrap; }
+.card-value .main-val { font-size: 14.5px; font-weight: 700; font-family: 'Urbanist', sans-serif !important; display: block; line-height: 1.2; white-space: nowrap; }
 .card-value .sub-val { font-size: clamp(9.5px, 0.95vw, 11px); font-family: 'Urbanist'; display: block; line-height: 1.15; min-height: 13px; white-space: nowrap; font-weight: 700; }
 
 /* 3. BANNER DE EJECUCIÓN PRESUPUESTARIA GLOBAL EN INICIO */
@@ -244,6 +244,8 @@ body { background-color: var(--bg-main); color: var(--text-main); min-height: 10
 }
 .home-budget-kpis-grid .micro-kpi-val {
     font-size: 14.5px !important;
+    font-family: 'Urbanist', sans-serif !important;
+    font-weight: 700 !important;
 }
 @media (max-width: 640px) {
     .home-budget-kpis-grid {
@@ -317,9 +319,9 @@ body { background-color: var(--bg-main); color: var(--text-main); min-height: 10
     flex-shrink: 0;
 }
 .partial-budget-pct {
-    font-size: 14.5px;
-    font-weight: 800;
-    font-family: 'Urbanist', sans-serif;
+    font-size: 14.5px !important;
+    font-weight: 700 !important;
+    font-family: 'Urbanist', sans-serif !important;
     white-space: nowrap;
 }
 .partial-progress-track {
@@ -334,16 +336,20 @@ body { background-color: var(--bg-main); color: var(--text-main); min-height: 10
     border-radius: 999px;
     transition: width 0.4s ease, background-color 0.3s ease;
 }
+.partial-budget-amounts,
+.partial-budget-amounts strong,
+.partial-budget-amounts span {
+    font-size: 14.5px !important;
+    font-family: 'Urbanist', sans-serif !important;
+    font-weight: 700 !important;
+    white-space: nowrap;
+}
 .partial-budget-amounts {
-    font-size: 14.5px;
-    font-family: 'Urbanist', sans-serif;
     color: var(--text-muted);
     text-align: right;
-    white-space: nowrap;
 }
 .partial-budget-amounts strong {
     color: #ffffff;
-    font-weight: 700;
 }
 .liquidity-pie-svg {
     max-width: 245px;
@@ -774,16 +780,40 @@ td:nth-child(3) { white-space: nowrap !important; }
     gap: 10px;
     margin-bottom: 14px;
 }
+.rag-group-header-row {
+    cursor: pointer;
+    user-select: none;
+}
+.rag-group-header-row:hover td {
+    filter: brightness(1.08);
+}
 .rag-group-header-row td {
     background: linear-gradient(90deg, rgba(59, 130, 246, 0.14) 0%, rgba(28, 28, 43, 0.95) 100%) !important;
     border-top: 1px solid rgba(59, 130, 246, 0.35) !important;
     border-bottom: 1px solid rgba(59, 130, 246, 0.35) !important;
-    padding: 9px 10px !important;
+    padding: 10px 10px !important;
     font-size: 12px !important;
     color: #ffffff !important;
+    transition: filter 0.15s ease;
 }
-#accuracy-table tr.rag-group-header-row + tr.rag-group-header-row td {
-    padding-top: 17px !important;
+.rag-group-spacer td {
+    background: transparent !important;
+    border: none !important;
+    height: 8px !important;
+    padding: 0 !important;
+    line-height: 0 !important;
+    pointer-events: none;
+}
+.rag-group-pct-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+}
+.rag-group-arrow {
+    font-size: 12px;
+    color: #e5e7eb;
+    line-height: 1;
 }
 .rag-group-header-row td:first-child {
     border-left: 3px solid var(--group-accent, var(--blue)) !important;
