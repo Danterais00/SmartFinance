@@ -1,6 +1,6 @@
-import { state, CUENTAS_COMITENTES, resolveCategoryNature, escapeHTML, getLocalDateString } from './state.js?v=9.18';
-import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.18';
-import { convertTransactionToARS, isComputableBudgetExpense } from './financeEngine.js?v=9.18';
+import { state, CUENTAS_COMITENTES, resolveCategoryNature, escapeHTML, getLocalDateString } from './state.js?v=9.19';
+import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.19';
+import { convertTransactionToARS, isComputableBudgetExpense, buildDailyBudgetFlowData } from './financeEngine.js?v=9.19';
 
 const performanceCharts = {
     FIJO: null,
@@ -14,6 +14,8 @@ const performanceScaleModes = {
 };
 let historyChart = null;
 let categoryHistoryChartInstance = null;
+let dailyBudgetFlowChart = null;
+let dailyBudgetFlowScaleMode = 'linear';
 
 /**
  * Control de Zoom Desacoplado por Zonas de Eje (Rueda del ratón activa en Eje Y y Eje X)
@@ -937,5 +939,196 @@ export function zoomHistoryChart(factor) {
         historyChart.options.scales.y.min = 0;
         historyChart.options.scales.y.max = newMax;
         historyChart.update('none');
+    }
+}
+
+/**
+ * GRÁFICO 4 (6° Gráfico Analítico): Flujo de Gasto Diario y Consumo de Presupuesto (Mes Activo)
+ */
+export function renderDailyBudgetFlowChart() {
+    const canvas = document.getElementById('daily-budget-flow-canvas');
+    if (!canvas) return;
+
+    if (dailyBudgetFlowChart) {
+        dailyBudgetFlowChart.destroy();
+        dailyBudgetFlowChart = null;
+    }
+
+    const selector = document.getElementById('global-month-selector');
+    const activePeriod = selector ? selector.value : getLocalDateString().substring(0, 7);
+    const flow = buildDailyBudgetFlowData(activePeriod, state.globalTransData || [], state.globalBudgetData || []);
+
+    const isLog = (dailyBudgetFlowScaleMode === 'logarithmic');
+    const mapPlot = (arr) => arr.map(v => (isLog ? Math.max(500, v) : v));
+
+    const ctx = canvas.getContext('2d');
+    dailyBudgetFlowChart = new window.Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: flow.labels,
+            datasets: [
+                {
+                    label: 'Presupuesto Remanente ($)',
+                    data: mapPlot(flow.remainingBudget),
+                    realVals: flow.remainingBudget,
+                    borderColor: '#3b82f6',
+                    backgroundColor: 'rgba(59, 130, 246, 0.10)',
+                    fill: true,
+                    tension: 0.35,
+                    borderWidth: 2.5,
+                    pointRadius: 3.5,
+                    pointHoverRadius: 6,
+                    pointBackgroundColor: '#3b82f6',
+                    order: 2
+                },
+                {
+                    label: 'Gasto Diario ($)',
+                    data: mapPlot(flow.dailySpend),
+                    realVals: flow.dailySpend,
+                    borderColor: '#ef4444',
+                    backgroundColor: 'rgba(239, 68, 68, 0.15)',
+                    fill: true,
+                    tension: 0.35,
+                    borderWidth: 2.5,
+                    pointRadius: 4,
+                    pointHoverRadius: 7,
+                    pointBackgroundColor: '#ef4444',
+                    order: 1
+                },
+                {
+                    label: 'Ritmo Ideal Teórico ($)',
+                    data: mapPlot(flow.idealPace),
+                    realVals: flow.idealPace,
+                    borderColor: '#10b981',
+                    backgroundColor: 'transparent',
+                    fill: false,
+                    tension: 0,
+                    borderWidth: 2,
+                    borderDash: [6, 6],
+                    pointRadius: 0,
+                    pointHoverRadius: 5,
+                    pointBackgroundColor: '#10b981',
+                    order: 3
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: { duration: 300 },
+            interaction: {
+                mode: 'index',
+                intersect: false
+            },
+            scales: {
+                x: {
+                    ticks: {
+                        color: '#9ca3af',
+                        font: { size: 10, weight: '600' },
+                        autoSkip: false,
+                        maxRotation: 0
+                    },
+                    grid: { color: 'rgba(37, 37, 56, 0.6)' }
+                },
+                y: {
+                    type: dailyBudgetFlowScaleMode,
+                    ...(isLog ? { min: 500 } : { suggestedMin: 0 }),
+                    ticks: {
+                        color: '#9ca3af',
+                        font: { size: 10 },
+                        callback: function(val) {
+                            if (isLog && val === 500) return '$0 (Piso)';
+                            return '$' + Number(val).toLocaleString('es-AR');
+                        }
+                    },
+                    grid: { color: 'rgba(37, 37, 56, 0.6)' }
+                }
+            },
+            plugins: {
+                legend: {
+                    labels: {
+                        color: '#f3f4f6',
+                        font: { family: 'Inter', weight: '600', size: 11 },
+                        usePointStyle: true,
+                        boxWidth: 8
+                    }
+                },
+                tooltip: {
+                    backgroundColor: 'rgba(20, 20, 31, 0.95)',
+                    titleColor: '#fff',
+                    bodyColor: '#e5e7eb',
+                    borderColor: '#252538',
+                    borderWidth: 1,
+                    padding: 12,
+                    titleFont: { size: 13, weight: '700' },
+                    bodyFont: { size: 12 },
+                    callbacks: {
+                        title: function(items) {
+                            if (!items || !items.length) return '';
+                            const idx = items[0].dataIndex;
+                            return idx === 0 ? 'Inicio de Mes (Día 0)' : `Día ${idx} del mes`;
+                        },
+                        label: function(context) {
+                            const ds = context.dataset;
+                            const val = (ds.realVals && ds.realVals[context.dataIndex] !== undefined)
+                                ? ds.realVals[context.dataIndex]
+                                : context.parsed.y;
+                            return ` ${ds.label}: $${Math.round(Number(val)).toLocaleString('es-AR')}`;
+                        },
+                        afterBody: function(items) {
+                            if (!items || !items.length) return '';
+                            const idx = items[0].dataIndex;
+                            const acum = flow.cumulativeSpend[idx] ?? 0;
+                            return ` Gasto Acumulado: $${Math.round(acum).toLocaleString('es-AR')}`;
+                        }
+                    }
+                },
+                zoom: {
+                    pan: { enabled: true, mode: 'x', threshold: 5 },
+                    zoom: { wheel: { enabled: false }, pinch: { enabled: true }, mode: 'x' },
+                    limits: { y: { min: isLog ? 500 : undefined } }
+                }
+            }
+        }
+    });
+
+    setupDecoupledZoom('daily-budget-flow-canvas', () => dailyBudgetFlowChart, () => dailyBudgetFlowScaleMode === 'logarithmic');
+}
+
+export function toggleDailyFlowScale() {
+    dailyBudgetFlowScaleMode = (dailyBudgetFlowScaleMode === 'linear') ? 'logarithmic' : 'linear';
+    const lbl = document.getElementById('lbl-scale-mode-daily-flow');
+    if (lbl) {
+        lbl.innerText = (dailyBudgetFlowScaleMode === 'linear') ? 'Lineal' : 'Logarítmica';
+        lbl.style.color = (dailyBudgetFlowScaleMode === 'linear') ? 'var(--blue)' : 'var(--warning)';
+    }
+    renderDailyBudgetFlowChart();
+}
+
+export function resetDailyFlowZoom() {
+    if (dailyBudgetFlowChart) {
+        delete dailyBudgetFlowChart.options.scales.x.min;
+        delete dailyBudgetFlowChart.options.scales.x.max;
+        delete dailyBudgetFlowChart.options.scales.y.max;
+        if (dailyBudgetFlowScaleMode === 'logarithmic') {
+            dailyBudgetFlowChart.options.scales.y.min = 500;
+        } else {
+            delete dailyBudgetFlowChart.options.scales.y.min;
+            dailyBudgetFlowChart.options.scales.y.suggestedMin = 0;
+        }
+        dailyBudgetFlowChart.resetZoom();
+        dailyBudgetFlowChart.update();
+    }
+}
+
+export function zoomDailyFlowChart(factor) {
+    if (dailyBudgetFlowChart) {
+        const pMin = (dailyBudgetFlowScaleMode === 'logarithmic') ? 500 : 0;
+        let curMax = dailyBudgetFlowChart.options.scales.y.max ?? dailyBudgetFlowChart.scales.y.max;
+        let newMax = curMax * factor;
+        if (newMax <= pMin + 10000) newMax = pMin + 10000;
+        dailyBudgetFlowChart.options.scales.y.min = pMin;
+        dailyBudgetFlowChart.options.scales.y.max = newMax;
+        dailyBudgetFlowChart.update('none');
     }
 }

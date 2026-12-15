@@ -1,4 +1,4 @@
-import { _supabase, fetchMarketData, TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.18';
+import { _supabase, fetchMarketData, TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.19';
 import { 
     state, 
     CUENTAS_OPERATIVAS, 
@@ -15,7 +15,7 @@ import {
     syncOfflineQueue, 
     fetchDynamicCategories,
     withAssetVersion 
-} from './state.js?v=9.18';
+} from './state.js?v=9.19';
 import { 
     calcularEstadoRAG, 
     executeFinancialAuditEngine, 
@@ -29,7 +29,7 @@ import {
     recommendPaymentSource,
     buildMonthlyPendingPaymentSuggestions,
     evaluateMonthlyReconciliation
-} from './financeEngine.js?v=9.18';
+} from './financeEngine.js?v=9.19';
 import { 
     renderInteractiveChart, 
     renderInteractiveHistoryChart, 
@@ -40,11 +40,15 @@ import {
     resetInteractiveZoom, 
     resetInteractiveHistoryZoom,
     zoomPerformanceChart,
-    zoomHistoryChart
-} from './charts.js?v=9.18';
-import { exportAuditPDF } from './pdfReport.js?v=9.18';
-import { parseVisaStatement } from './statementImporter.js?v=9.18';
-import { renderChangelogTable } from './changelog.js?v=9.18';
+    zoomHistoryChart,
+    renderDailyBudgetFlowChart,
+    toggleDailyFlowScale,
+    resetDailyFlowZoom,
+    zoomDailyFlowChart
+} from './charts.js?v=9.19';
+import { exportAuditPDF } from './pdfReport.js?v=9.19';
+import { parseVisaStatement } from './statementImporter.js?v=9.19';
+import { renderChangelogTable } from './changelog.js?v=9.19';
 
 let parsedStatementItems = [];
 
@@ -405,6 +409,7 @@ function refreshAnalyticsCharts() {
         buildHistoricalChartData();
         renderInteractiveChart(state.cachedCategoriesDataForChart);
         renderCategoryHistoryChart(state.selectedCategoryHistoryName, state.selectedCategoryHistoryRange);
+        renderDailyBudgetFlowChart();
     });
 }
 
@@ -1211,6 +1216,7 @@ function recalculateFinancialMetrics() {
     renderInteractiveChart(categoriesMes);
     buildHistoricalChartData();
     renderCategoryHistoryChart(state.selectedCategoryHistoryName, state.selectedCategoryHistoryRange);
+    renderDailyBudgetFlowChart();
 }
 
 /**
@@ -1290,10 +1296,11 @@ function renderBudgetExecutionSummary(categoriesMes) {
             }
             const grpBarWidth = Math.min(100, Math.max(0, grpPct));
 
+            const safeNat = escapeHTML(natKey);
             return `
-                <div class="partial-budget-col" style="--partial-accent: ${metaInfo.color};">
+                <div class="partial-budget-col" data-jump-nat="${safeNat}" role="button" tabindex="0" title="Ver ${escapeHTML(metaInfo.label)} en Presupuestos & RAG" style="--partial-accent: ${metaInfo.color};">
                     <div class="partial-budget-top">
-                        <span class="partial-budget-name"><span class="partial-accent-dot"></span>${escapeHTML(metaInfo.label)}</span>
+                        <span class="partial-budget-name"><span class="partial-accent-dot"></span>${escapeHTML(metaInfo.label)}<i class="fa-solid fa-arrow-up-right-from-square partial-jump-icon" aria-hidden="true"></i></span>
                         <span class="partial-budget-pct" style="color: ${grpBarColor};">${grpPctLabel}</span>
                     </div>
                     <div class="partial-progress-track">
@@ -1305,6 +1312,48 @@ function renderBudgetExecutionSummary(categoriesMes) {
                 </div>
             `;
         }).join('');
+
+        if (!partialContainer.dataset.jumpBound) {
+            const jumpToRagNatureGroup = (natKey) => {
+                if (!natKey) return;
+                state.ragViewMode = 'NATURALEZA';
+                try { localStorage.setItem('sf_rag_view_mode', 'NATURALEZA'); } catch (err) {}
+                state.ragExpandedGroups = new Set([natKey]);
+
+                switchView('view-mas', 'btn-nav-mas');
+                switchSubTab('subview-presupuestos', 'subtab-btn-presupuestos');
+                renderAccuracyTable(state.cachedCategoriesDataForChart);
+
+                requestAnimationFrame(() => {
+                    const targetRow = document.querySelector(`#accuracy-body-real tr.rag-group-header-row[data-rag-group="${natKey}"]`);
+                    if (targetRow) {
+                        targetRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        targetRow.classList.remove('rag-group-highlight');
+                        void targetRow.offsetWidth;
+                        targetRow.classList.add('rag-group-highlight');
+                    }
+                });
+            };
+
+            partialContainer.addEventListener('click', (e) => {
+                const col = e.target.closest('.partial-budget-col[data-jump-nat]');
+                if (col) {
+                    jumpToRagNatureGroup(col.getAttribute('data-jump-nat'));
+                }
+            });
+
+            partialContainer.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    const col = e.target.closest('.partial-budget-col[data-jump-nat]');
+                    if (col) {
+                        e.preventDefault();
+                        jumpToRagNatureGroup(col.getAttribute('data-jump-nat'));
+                    }
+                }
+            });
+
+            partialContainer.dataset.jumpBound = 'true';
+        }
     }
 }
 
@@ -2188,6 +2237,10 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('btn-history-zoom-reset')?.addEventListener('click', resetInteractiveHistoryZoom);
     document.getElementById('btn-history-zoom-in')?.addEventListener('click', () => zoomHistoryChart(0.8));
     document.getElementById('btn-history-zoom-out')?.addEventListener('click', () => zoomHistoryChart(1.25));
+    document.getElementById('btn-daily-flow-scale-toggle')?.addEventListener('click', toggleDailyFlowScale);
+    document.getElementById('btn-daily-flow-zoom-reset')?.addEventListener('click', resetDailyFlowZoom);
+    document.getElementById('btn-daily-flow-zoom-in')?.addEventListener('click', () => zoomDailyFlowChart(0.8));
+    document.getElementById('btn-daily-flow-zoom-out')?.addEventListener('click', () => zoomDailyFlowChart(1.25));
 
     // Eventos del Gráfico Histórico por Categoría
     document.getElementById('cat-history-category-select')?.addEventListener('change', (e) => {

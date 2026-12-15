@@ -1,5 +1,5 @@
-import { state, CUENTAS_OPERATIVAS, CUENTAS_COMITENTES, CUENTAS_TARJETAS, resolveCategoryNature, getLocalDateString } from './state.js?v=9.18';
-import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.18';
+import { state, CUENTAS_OPERATIVAS, CUENTAS_COMITENTES, CUENTAS_TARJETAS, resolveCategoryNature, getLocalDateString } from './state.js?v=9.19';
+import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.19';
 
 /**
  * Generador estándar de UUID v4 compatible al 100% con el tipo de datos UUID de PostgreSQL.
@@ -22,20 +22,87 @@ export function convertTransactionToARS(tx) {
  * Regla unificada para determinar si un movimiento es un gasto computable
  * dentro del presupuesto mensual (opcionalmente filtrado por categoría).
  */
-export function isComputableBudgetExpense(tx, categoryName = null) {
+export function isRealExpenseTransaction(tx) {
     if (!tx || tx.tipo !== 'gasto') return false;
     if (!tx.fecha) return false;
-    if (tx.presupuestado === 'NO_COMPUTA') return false;
     if (
         tx.categoria === 'Transferencia Interna' ||
         tx.categoria === 'Compra/Venta Divisas' ||
         tx.categoria === 'Pago Tarjeta de Crédito' ||
-        tx.categoria === 'Ajuste Técnico Saldos'
+        tx.categoria === 'Ajuste Técnico Saldos' ||
+        tx.categoria === 'Rendimiento Inversiones'
     ) {
         return false;
     }
+    return true;
+}
+
+export function isComputableBudgetExpense(tx, categoryName = null) {
+    if (!isRealExpenseTransaction(tx)) return false;
+    if (tx.presupuestado === 'NO_COMPUTA') return false;
     if (categoryName && tx.categoria !== categoryName) return false;
     return true;
+}
+
+/**
+ * Construye la serie diaria del mes activo (Día 0 al último día del mes):
+ * - Gasto diario real (todos los gastos del día)
+ * - Presupuesto remanente real (presupuesto total menos gasto acumulado)
+ * - Ritmo ideal teórico (descenso lineal de presupuesto total a $0)
+ */
+export function buildDailyBudgetFlowData(activePeriod, transactions = [], budgets = []) {
+    const periodStr = (activePeriod && activePeriod.length >= 7)
+        ? activePeriod.substring(0, 7)
+        : getLocalDateString().substring(0, 7);
+    const [year, month] = periodStr.split('-').map(Number);
+    const daysInMonth = new Date(year, month, 0).getDate();
+
+    const totalMetaMes = (budgets || []).reduce((acc, b) => {
+        if (!b || b.nombre === 'Ajuste Técnico Saldos') return acc;
+        return acc + (parseFloat(b.presupuesto_mensual) || 0);
+    }, 0);
+
+    const dailyExpenseMap = new Array(daysInMonth + 1).fill(0);
+    (transactions || []).forEach(t => {
+        if (!t || !t.fecha || t.fecha.substring(0, 7) !== periodStr) return;
+        if (!isRealExpenseTransaction(t)) return;
+        const dayNum = parseInt(t.fecha.substring(8, 10), 10);
+        if (dayNum >= 1 && dayNum <= daysInMonth) {
+            dailyExpenseMap[dayNum] += convertTransactionToARS(t);
+        }
+    });
+
+    const labels = [];
+    const dailySpend = [];
+    const cumulativeSpend = [];
+    const remainingBudget = [];
+    const idealPace = [];
+
+    let runningCumulative = 0;
+    for (let d = 0; d <= daysInMonth; d++) {
+        labels.push(d === 0 ? 'Día 0' : String(d));
+        const dayVal = d === 0 ? 0 : Number(dailyExpenseMap[d].toFixed(2));
+        runningCumulative = Number((runningCumulative + dayVal).toFixed(2));
+        const remVal = Number((totalMetaMes - runningCumulative).toFixed(2));
+        const idealVal = Number((totalMetaMes * (1 - d / daysInMonth)).toFixed(2));
+
+        dailySpend.push(dayVal);
+        cumulativeSpend.push(runningCumulative);
+        remainingBudget.push(remVal);
+        idealPace.push(idealVal);
+    }
+
+    return {
+        periodStr,
+        daysInMonth,
+        totalMetaMes: Number(totalMetaMes.toFixed(2)),
+        totalGastoMes: runningCumulative,
+        labels,
+        dailySpend,
+        cumulativeSpend,
+        remainingBudget,
+        idealPace
+    };
 }
 
 /**

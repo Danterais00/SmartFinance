@@ -1,6 +1,6 @@
-import { state, CUENTAS_OPERATIVAS, CUENTAS_COMITENTES, CUENTAS_TARJETAS, NATURALEZA_META, resolveCategoryNature, getLocalDateString } from './state.js?v=9.18';
-import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.18';
-import { convertTransactionToARS, isComputableBudgetExpense, sortCategoriesByNature, sortExcessCategoriesByAmount } from './financeEngine.js?v=9.18';
+import { state, CUENTAS_OPERATIVAS, CUENTAS_COMITENTES, CUENTAS_TARJETAS, NATURALEZA_META, resolveCategoryNature, getLocalDateString } from './state.js?v=9.19';
+import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.19';
+import { convertTransactionToARS, isComputableBudgetExpense, sortCategoriesByNature, sortExcessCategoriesByAmount, buildDailyBudgetFlowData } from './financeEngine.js?v=9.19';
 
 /**
  * Renderiza un gráfico de Chart.js fuera de pantalla y devuelve su imagen PNG
@@ -435,6 +435,86 @@ export async function exportAuditPDF(auditResult) {
                 doc.setTextColor(75, 85, 99);
                 doc.text("Tendencia Histórica Multimensual Consolidada", 14, y);
                 doc.addImage(imgB, 'PNG', 14, y + 3, 182, 68);
+                y += 78;
+            }
+        }
+
+        const dailyFlow = buildDailyBudgetFlowData(activePeriod, state.globalTransData || [], state.globalBudgetData || []);
+        if (dailyFlow && dailyFlow.labels.length > 0) {
+            if (y > 205) {
+                doc.addPage();
+                y = 20;
+            }
+            const chartDailyCfg = {
+                type: 'line',
+                data: {
+                    labels: dailyFlow.labels,
+                    datasets: [
+                        {
+                            label: 'Presupuesto Remanente ($)',
+                            data: dailyFlow.remainingBudget,
+                            borderColor: '#3b82f6',
+                            backgroundColor: 'rgba(59, 130, 246, 0.10)',
+                            fill: true,
+                            tension: 0.35,
+                            borderWidth: 2.2,
+                            pointRadius: 3,
+                            pointBackgroundColor: '#3b82f6'
+                        },
+                        {
+                            label: 'Gasto Diario ($)',
+                            data: dailyFlow.dailySpend,
+                            borderColor: '#ef4444',
+                            backgroundColor: 'rgba(239, 68, 68, 0.15)',
+                            fill: true,
+                            tension: 0.35,
+                            borderWidth: 2.2,
+                            pointRadius: 3.5,
+                            pointBackgroundColor: '#ef4444'
+                        },
+                        {
+                            label: 'Ritmo Ideal Teórico ($)',
+                            data: dailyFlow.idealPace,
+                            borderColor: '#10b981',
+                            backgroundColor: 'transparent',
+                            fill: false,
+                            tension: 0,
+                            borderWidth: 1.8,
+                            borderDash: [6, 6],
+                            pointRadius: 0
+                        }
+                    ]
+                },
+                options: {
+                    scales: {
+                        x: {
+                            ticks: { color: '#9ca3af', font: { size: 9, weight: '600' }, autoSkip: false, maxRotation: 0 },
+                            grid: { color: '#252538' }
+                        },
+                        y: {
+                            suggestedMin: 0,
+                            ticks: {
+                                color: '#9ca3af',
+                                font: { size: 10 },
+                                callback: function(val) {
+                                    return '$' + Number(val).toLocaleString('es-AR');
+                                }
+                            },
+                            grid: { color: '#252538' }
+                        }
+                    },
+                    plugins: {
+                        legend: { labels: { color: '#ffffff', font: { size: 11 } } }
+                    }
+                }
+            };
+            const imgDaily = await captureOffscreenChart(chartDailyCfg, 960, 360);
+            if (imgDaily) {
+                doc.setFontSize(10);
+                doc.setFont('helvetica', 'bold');
+                doc.setTextColor(75, 85, 99);
+                doc.text(`Flujo de Gasto Diario y Consumo de Presupuesto (${periodo})`, 14, y);
+                doc.addImage(imgDaily, 'PNG', 14, y + 3, 182, 68);
                 y += 78;
             }
         }

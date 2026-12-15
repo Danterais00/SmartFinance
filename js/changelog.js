@@ -5,6 +5,15 @@
 
 export const APP_CHANGELOG = [
     {
+        version: "v9.19",
+        fecha: "2026-12-15",
+        tipo: "ACCESO DIRECTO PARCIAL A RAG Y GRÁFICO DE FLUJO DIARIO",
+        color: "var(--primary)",
+        icon: "fa-chart-area",
+        archivos: ["sw.js", "index.html", "css/styles.css", "js/app.js", "js/charts.js", "js/financeEngine.js", "js/pdfReport.js", "js/changelog.js", "js/state.js"],
+        descripcion: "1) Acceso directo clicable en cada tarjeta de 'Ejecución Presupuestaria Parcial' en Inicio (Compromisos Fijos, Variables Esenciales y Variables Discrecionales) que navega a Reportes -> Presupuestos & RAG desplegando exclusivamente el grupo seleccionado; 2) Nuevo 6° gráfico en Gráficos Analíticos y Sección 3 del Reporte PDF ('Flujo de Gasto Diario y Consumo de Presupuesto') con eje X del Día 0 al fin de mes, gasto diario real en curva, descenso real del presupuesto remanente y línea punteada de ritmo ideal teórico."
+    },
+    {
         version: "v9.18",
         fecha: "2026-12-10",
         tipo: "GRUPOS COLAPSABLES EN RAG Y TIPOGRAFÍA URBANIST UNIFICADA",
