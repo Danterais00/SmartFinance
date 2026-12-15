@@ -36,10 +36,10 @@
     <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
 
     <!-- Hoja de Estilos con control de versión de caché -->
-    <link rel="stylesheet" href="css/styles.css?v=9.18">
+    <link rel="stylesheet" href="css/styles.css?v=9.19">
 
     <!-- Script Modular Orquestador -->
-    <script type="module" src="js/app.js?v=9.18"></script>
+    <script type="module" src="js/app.js?v=9.19"></script>
 </head>
 <body>
 
@@ -50,7 +50,7 @@
     <div id="login-screen">
         <div class="brand" style="margin-bottom: 24px;">
             <h1>Smart<span>Finance</span></h1>
-            <span class="app-ver-tag">PWA CONSOLE V9.18</span>
+            <span class="app-ver-tag">PWA CONSOLE V9.19</span>
         </div>
         <form id="form-auth-login">
             <div class="input-group">
@@ -534,7 +534,7 @@
                 </div>
 
                 <!-- GRÁFICO 3: Evolución Histórica Multimensual Consolidada -->
-                <div class="chart-frame">
+                <div class="chart-frame" style="margin-bottom: 25px;">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
                         <div style="display: flex; align-items: center; gap: 8px;">
                             <span class="macro-indicator-bar"></span>
@@ -549,6 +549,30 @@
                     </div>
                     <div style="height: 300px; width: 100%; position: relative;">
                         <canvas id="interactive-history-canvas"></canvas>
+                    </div>
+                </div>
+
+                <!-- GRÁFICO 4: Flujo de Gasto Diario y Consumo de Presupuesto (Mes Activo) -->
+                <div class="chart-frame">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <span class="macro-indicator-bar" style="background: #10b981;"></span>
+                            <h3 style="font-size: 13px; font-weight: 700; color: #fff; text-transform: uppercase; margin: 0;">Flujo de Gasto Diario y Consumo de Presupuesto (Mes Activo)</h3>
+                        </div>
+                        <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+                            <button type="button" class="btn btn-sm" id="btn-daily-flow-scale-toggle" style="background: var(--bg-input); border: 1px solid var(--border-color); color: #fff;">
+                                Escala: <span id="lbl-scale-mode-daily-flow" style="margin-left: 4px; color: var(--blue);">Lineal</span>
+                            </button>
+                            <div class="zoom-btn-group">
+                                <span class="zoom-tag">$</span>
+                                <button type="button" class="btn-zoom-action" id="btn-daily-flow-zoom-in" title="Aumentar Escala $"><i class="fa-solid fa-plus"></i></button>
+                                <button type="button" class="btn-zoom-action" id="btn-daily-flow-zoom-out" title="Reducir Escala $"><i class="fa-solid fa-minus"></i></button>
+                                <button type="button" class="btn-zoom-action" id="btn-daily-flow-zoom-reset" title="Restablecer" style="color: var(--warning);"><i class="fa-solid fa-arrows-rotate"></i></button>
+                            </div>
+                        </div>
+                    </div>
+                    <div style="height: 320px; width: 100%; position: relative;">
+                        <canvas id="daily-budget-flow-canvas"></canvas>
                     </div>
                 </div>
             </div>
