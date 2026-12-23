@@ -1,4 +1,4 @@
-import { _supabase, fetchMarketData, TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.19';
+import { _supabase, fetchMarketData, TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.20';
 import { 
     state, 
     CUENTAS_OPERATIVAS, 
@@ -15,7 +15,7 @@ import {
     syncOfflineQueue, 
     fetchDynamicCategories,
     withAssetVersion 
-} from './state.js?v=9.19';
+} from './state.js?v=9.20';
 import { 
     calcularEstadoRAG, 
     executeFinancialAuditEngine, 
@@ -29,7 +29,7 @@ import {
     recommendPaymentSource,
     buildMonthlyPendingPaymentSuggestions,
     evaluateMonthlyReconciliation
-} from './financeEngine.js?v=9.19';
+} from './financeEngine.js?v=9.20';
 import { 
     renderInteractiveChart, 
     renderInteractiveHistoryChart, 
@@ -45,10 +45,10 @@ import {
     toggleDailyFlowScale,
     resetDailyFlowZoom,
     zoomDailyFlowChart
-} from './charts.js?v=9.19';
-import { exportAuditPDF } from './pdfReport.js?v=9.19';
-import { parseVisaStatement } from './statementImporter.js?v=9.19';
-import { renderChangelogTable } from './changelog.js?v=9.19';
+} from './charts.js?v=9.20';
+import { exportAuditPDF } from './pdfReport.js?v=9.20';
+import { parseVisaStatement } from './statementImporter.js?v=9.20';
+import { renderChangelogTable } from './changelog.js?v=9.20';
 
 let parsedStatementItems = [];
 
@@ -962,10 +962,20 @@ function renderGastoFundingRecommendation(catGastosMap = null) {
     });
 }
 
-function renderMonthlyPaymentCoverageSuggestions(catGastosMap = {}) {
-    const listContainer = document.getElementById('payment-coverage-suggestions-list');
-    if (!listContainer) return;
+function formatShortAccountLabel(accountName) {
+    const raw = String(accountName || '').trim();
+    if (!raw) return '';
+    if (raw.startsWith('Tarjeta de Crédito ')) {
+        const bank = raw.slice('Tarjeta de Crédito '.length).trim();
+        return `T. ${bank.replace('Mercado Pago', 'M. Pago')}`;
+    }
+    if (raw.startsWith('Mercado Pago ')) {
+        return `MP ${raw.slice('Mercado Pago '.length).trim()}`;
+    }
+    return raw;
+}
 
+function updateMonthlyPaymentCoverageCache(catGastosMap = {}) {
     const cfg = getEffectiveFundingConfig();
     const suggestions = buildMonthlyPendingPaymentSuggestions({
         budgets: state.globalBudgetData,
@@ -979,31 +989,14 @@ function renderMonthlyPaymentCoverageSuggestions(catGastosMap = {}) {
     });
 
     state.cachedPaymentSuggestions = suggestions;
-
-    if (!suggestions || suggestions.length === 0) {
-        listContainer.innerHTML = `<div style="font-size: 12px; color: var(--text-muted); padding: 8px 0;">Sin pagos pendientes por cubrir en el período seleccionado.</div>`;
-        return;
-    }
-
-    listContainer.innerHTML = suggestions.map(s => {
-        const isShort = s.statusType === 'shortfall';
-        const isCard = s.statusType === 'card';
-        const statusColor = isCard ? 'var(--blue)' : (isShort ? 'var(--warning)' : 'var(--primary)');
-        const statusIcon = isCard ? 'fa-credit-card' : (isShort ? 'fa-triangle-exclamation' : 'fa-circle-check');
-        const rowClass = isCard ? 'is-card' : (isShort ? 'is-shortfall' : 'is-ok');
-        return `
-            <div class="coverage-suggestion-row ${rowClass}">
-                <div class="coverage-suggestion-main">
-                    <span class="coverage-cat-name">${escapeHTML(s.category)}</span>
-                    <span class="coverage-cat-amount">Falta: <strong>$${Math.round(s.falta).toLocaleString('es-AR')}</strong></span>
-                </div>
-                <div class="coverage-suggestion-sub">
-                    <span style="color: ${statusColor}; font-weight: 700;"><i class="fa-solid ${statusIcon}"></i> ${escapeHTML(s.suggestedAccount)}</span>
-                    <span>${escapeHTML(s.message)}</span>
-                </div>
-            </div>
-        `;
-    }).join('');
+    const covMap = {};
+    (suggestions || []).forEach(s => {
+        if (s && s.category) {
+            covMap[s.category] = s;
+        }
+    });
+    state.cachedPaymentCoverageMap = covMap;
+    return covMap;
 }
 
 function recalculateFinancialMetrics() {
@@ -1208,9 +1201,9 @@ function recalculateFinancialMetrics() {
     });
 
     state.cachedCatGastosMap = catGastosMap;
+    updateMonthlyPaymentCoverageCache(catGastosMap);
     renderBudgetExecutionSummary(categoriesMes);
     renderAccuracyTable(categoriesMes);
-    renderMonthlyPaymentCoverageSuggestions(catGastosMap);
     renderGastoFundingRecommendation(catGastosMap);
     renderMonthlyReconciliationUI();
     renderInteractiveChart(categoriesMes);
@@ -1357,7 +1350,76 @@ function renderBudgetExecutionSummary(categoriesMes) {
     }
 }
 
-function buildAccuracyCategoryRowHTML(c, todayIso, showNatureTag = false) {
+function buildCoverageCellHTML(c, coverageMap = {}) {
+    const cov = coverageMap[c.nombre];
+    if (!cov) {
+        const meta = parseFloat(c.meta) || 0;
+        const tip = meta > 0
+            ? 'Sin saldo pendiente por cubrir en el mes.'
+            : 'Sin presupuesto pendiente por cubrir.';
+        return `<span class="rag-cov-badge is-covered" title="${escapeHTML(tip)}"><i class="fa-solid fa-check"></i> Cubierto</span>`;
+    }
+
+    const shortAcc = formatShortAccountLabel(cov.suggestedAccount);
+    const safeShort = escapeHTML(shortAcc);
+    const safeTip = escapeHTML(cov.message || '');
+
+    if (cov.statusType === 'card') {
+        return `<span class="rag-cov-badge is-card" title="${safeTip}"><i class="fa-solid fa-credit-card"></i> ${safeShort}</span>`;
+    }
+
+    if (cov.statusType === 'shortfall') {
+        const missing = Math.round(parseFloat(cov.shortfall) || 0);
+        return `<span class="rag-cov-badge is-shortfall" title="${safeTip}">
+            <span class="rag-cov-line"><i class="fa-solid fa-triangle-exclamation"></i> ${safeShort}</span>
+            <small class="rag-cov-shortfall">Falta $${missing.toLocaleString('es-AR')}</small>
+        </span>`;
+    }
+
+    return `<span class="rag-cov-badge is-ok" title="${safeTip}"><i class="fa-solid fa-circle-check"></i> ${safeShort}</span>`;
+}
+
+function buildCoverageGroupSummaryHTML(items, coverageMap = {}) {
+    const shortfallItems = [];
+    let okCount = 0;
+    let cardCount = 0;
+    let totalShortfall = 0;
+
+    (items || []).forEach(c => {
+        const cov = coverageMap[c.nombre];
+        if (!cov) return;
+        if (cov.statusType === 'shortfall') {
+            shortfallItems.push(cov);
+            totalShortfall += (parseFloat(cov.shortfall) || 0);
+        } else if (cov.statusType === 'card') {
+            cardCount++;
+        } else {
+            okCount++;
+        }
+    });
+
+    if (shortfallItems.length > 0) {
+        const label = `${shortfallItems.length} sin cubrir`;
+        const details = shortfallItems
+            .map(s => `${s.category}: falta $${Math.round(parseFloat(s.shortfall) || 0).toLocaleString('es-AR')} en ${s.suggestedAccount}`)
+            .join(' | ');
+        return `<span class="rag-cov-badge is-shortfall is-group-summary" title="${escapeHTML(details)}">
+            <span class="rag-cov-line"><i class="fa-solid fa-triangle-exclamation"></i> ${escapeHTML(label)}</span>
+            <small class="rag-cov-shortfall">Falta $${Math.round(totalShortfall).toLocaleString('es-AR')}</small>
+        </span>`;
+    }
+
+    let tip = 'Todas las categorías del grupo están cubiertas.';
+    if (okCount > 0 || cardCount > 0) {
+        const parts = [];
+        if (okCount > 0) parts.push(`${okCount} con saldo disponible`);
+        if (cardCount > 0) parts.push(`${cardCount} imputada${cardCount === 1 ? '' : 's'} a tarjeta`);
+        tip = `Sin faltantes de liquidez (${parts.join(', ')}).`;
+    }
+    return `<span class="rag-cov-badge is-ok is-group-summary" title="${escapeHTML(tip)}"><i class="fa-solid fa-circle-check"></i> Todo cubierto</span>`;
+}
+
+function buildAccuracyCategoryRowHTML(c, todayIso, showNatureTag = false, coverageMap = {}) {
     const badgeColor = c.estado === 'Target' ? 'var(--primary)' : (c.estado === 'Riesgo' ? 'var(--warning)' : 'var(--danger)');
     let campanaHTML = '';
 
@@ -1427,6 +1489,7 @@ function buildAccuracyCategoryRowHTML(c, todayIso, showNatureTag = false) {
             ${miniBarHTML}
         </td>
         <td style="text-align:right; white-space:nowrap;">${dispHTML}</td>
+        <td class="rag-cov-cell" style="text-align:center; white-space:nowrap;">${buildCoverageCellHTML(c, coverageMap)}</td>
         <td style="text-align:center;"><span style="color:${badgeColor}; font-weight:700;">● ${escapeHTML(c.estado)}</span></td>
         <td style="text-align:center; white-space:nowrap;">
             <button type="button" class="btn-action btn-edit-budget" data-cat="${safeCatAttr}" data-meta="${c.meta}" data-fecha="${safeFechaAttr}" data-naturaleza="${safeNatAttr}" title="Editar Presupuesto, Naturaleza y Vencimiento"><i class="fa-solid fa-pen-to-square"></i></button>
@@ -1435,7 +1498,7 @@ function buildAccuracyCategoryRowHTML(c, todayIso, showNatureTag = false) {
     </tr>`;
 }
 
-function buildAccuracyGroupHeaderHTML(natKey, items, isExpanded = false) {
+function buildAccuracyGroupHeaderHTML(natKey, items, isExpanded = false, coverageMap = {}) {
     const metaInfo = NATURALEZA_META[natKey] || NATURALEZA_META.DISCRECIONAL;
     const grpMeta = items.reduce((acc, c) => acc + (parseFloat(c.meta) || 0), 0);
     const grpGasto = items.reduce((acc, c) => acc + (parseFloat(c.gasto) || 0), 0);
@@ -1468,6 +1531,7 @@ function buildAccuracyGroupHeaderHTML(natKey, items, isExpanded = false) {
             </div>
         </td>
         <td style="text-align:right; white-space:nowrap;">${dispHTML}</td>
+        <td class="rag-cov-cell" style="text-align:center; white-space:nowrap;">${buildCoverageGroupSummaryHTML(items, coverageMap)}</td>
         <td style="text-align:center;"><span style="color:${badgeColor}; font-weight:800;">● ${escapeHTML(grpEstado)}</span></td>
         <td style="text-align:center; font-size:10.5px; color:var(--text-muted); font-weight:700;"><span class="rag-group-pct-toggle"><span>${pctLabel}</span><span class="rag-group-arrow" aria-hidden="true">${arrowGlyph}</span></span></td>
     </tr>`;
@@ -1593,7 +1657,7 @@ function renderAccuracyTable(categoriesMes) {
     if (!tbody) return;
     tbody.innerHTML = "";
     if (!categoriesMes || categoriesMes.length === 0) { 
-        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:16px;">Sin registros ni presupuesto activo para este período.</td></tr>`; 
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:var(--text-muted); padding:16px;">Sin registros ni presupuesto activo para este período.</td></tr>`; 
         return; 
     }
 
@@ -1602,6 +1666,7 @@ function renderAccuracyTable(categoriesMes) {
         btn.classList.toggle('active', btn.getAttribute('data-rag-mode') === mode);
     });
 
+    const coverageMap = state.cachedPaymentCoverageMap || {};
     const todayIso = getLocalDateString();
     const severityRank = { 'Fuera': 0, 'Riesgo': 1, 'Target': 2 };
     const execRatio = (c) => (c.meta > 0 ? (c.gasto / c.meta) : (c.gasto > 0 ? 999 : -1));
@@ -1619,15 +1684,15 @@ function renderAccuracyTable(categoriesMes) {
             if (groupItems.length === 0) return;
 
             if (renderedGroups > 0) {
-                rowsHTML += `<tr class="rag-group-spacer" aria-hidden="true"><td colspan="7"></td></tr>`;
+                rowsHTML += `<tr class="rag-group-spacer" aria-hidden="true"><td colspan="8"></td></tr>`;
             }
             renderedGroups++;
 
             const isExpanded = state.ragExpandedGroups.has(natKey);
-            rowsHTML += buildAccuracyGroupHeaderHTML(natKey, groupItems, isExpanded);
+            rowsHTML += buildAccuracyGroupHeaderHTML(natKey, groupItems, isExpanded, coverageMap);
             if (isExpanded) {
                 groupItems.forEach(c => {
-                    rowsHTML += buildAccuracyCategoryRowHTML(c, todayIso, false);
+                    rowsHTML += buildAccuracyCategoryRowHTML(c, todayIso, false, coverageMap);
                 });
             }
         });
@@ -1640,12 +1705,12 @@ function renderAccuracyTable(categoriesMes) {
             return a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' });
         });
         sortedList.forEach(c => {
-            rowsHTML += buildAccuracyCategoryRowHTML(c, todayIso, true);
+            rowsHTML += buildAccuracyCategoryRowHTML(c, todayIso, true, coverageMap);
         });
     } else {
         const sortedList = [...categoriesMes].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' }));
         sortedList.forEach(c => {
-            rowsHTML += buildAccuracyCategoryRowHTML(c, todayIso, true);
+            rowsHTML += buildAccuracyCategoryRowHTML(c, todayIso, true, coverageMap);
         });
     }
 

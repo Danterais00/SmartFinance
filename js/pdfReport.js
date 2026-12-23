@@ -1,6 +1,6 @@
-import { state, CUENTAS_OPERATIVAS, CUENTAS_COMITENTES, CUENTAS_TARJETAS, NATURALEZA_META, resolveCategoryNature, getLocalDateString } from './state.js?v=9.19';
-import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.19';
-import { convertTransactionToARS, isComputableBudgetExpense, sortCategoriesByNature, sortExcessCategoriesByAmount, buildDailyBudgetFlowData } from './financeEngine.js?v=9.19';
+import { state, CUENTAS_OPERATIVAS, CUENTAS_COMITENTES, CUENTAS_TARJETAS, NATURALEZA_META, resolveCategoryNature, getLocalDateString } from './state.js?v=9.20';
+import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.20';
+import { convertTransactionToARS, isComputableBudgetExpense, sortCategoriesByNature, sortExcessCategoriesByAmount, buildDailyBudgetFlowData } from './financeEngine.js?v=9.20';
 
 /**
  * Renderiza un gráfico de Chart.js fuera de pantalla y devuelve su imagen PNG

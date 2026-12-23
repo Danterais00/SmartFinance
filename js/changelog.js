@@ -5,6 +5,15 @@
 
 export const APP_CHANGELOG = [
     {
+        version: "v9.20",
+        fecha: "2026-12-23",
+        tipo: "COLUMNA COBERTURA INTEGRADA EN SEMÁFORO RAG",
+        color: "var(--primary)",
+        icon: "fa-shield-halved",
+        archivos: ["sw.js", "index.html", "css/styles.css", "js/app.js", "js/financeEngine.js", "js/state.js", "js/changelog.js"],
+        descripcion: "Eliminación del panel inferior 'Cobertura y Sugerencia de Pagos Pendientes' e integración de la nueva columna informativa 'Cobertura' en el Semáforo Presupuestario RAG (entre 'Disponible / Desvío' y 'Semáforo') en sus 3 vistas: badges compactos con ícono y cuenta abreviada, detalle de faltante en ARS cuando no hay cobertura, leyenda 'Cubierto' para categorías sin saldo pendiente, resumen rápido en las cabeceras de grupo colapsadas y detalle completo en tooltip. Sin cambios en el Reporte Auditado en PDF."
+    },
+    {
         version: "v9.19",
         fecha: "2026-12-15",
         tipo: "ACCESO DIRECTO PARCIAL A RAG Y GRÁFICO DE FLUJO DIARIO",

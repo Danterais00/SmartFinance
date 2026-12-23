@@ -1,5 +1,5 @@
-import { state, CUENTAS_OPERATIVAS, CUENTAS_COMITENTES, CUENTAS_TARJETAS, resolveCategoryNature, getLocalDateString } from './state.js?v=9.19';
-import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.19';
+import { state, CUENTAS_OPERATIVAS, CUENTAS_COMITENTES, CUENTAS_TARJETAS, resolveCategoryNature, getLocalDateString } from './state.js?v=9.20';
+import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.20';
 
 /**
  * Generador estándar de UUID v4 compatible al 100% con el tipo de datos UUID de PostgreSQL.
@@ -578,6 +578,8 @@ export function buildMonthlyPendingPaymentSuggestions({
         let suggestedAccount = '';
         let statusType = 'ok';
         let message = '';
+        let shortfallARS = 0;
+        let availARS = 0;
 
         if (item.rule.assignedAccount !== 'AUTO' && (cardAccounts || []).includes(item.rule.assignedAccount)) {
             suggestedAccount = item.rule.assignedAccount;
@@ -586,32 +588,34 @@ export function buildMonthlyPendingPaymentSuggestions({
         } else if (item.rule.assignedAccount !== 'AUTO' && remainingFree[item.rule.assignedAccount] !== undefined) {
             suggestedAccount = item.rule.assignedAccount;
             const avail = remainingFree[suggestedAccount];
+            availARS = Math.max(0, avail);
             if (avail >= item.falta) {
                 remainingFree[suggestedAccount] -= item.falta;
                 statusType = 'ok';
                 message = `Cubierto en ${suggestedAccount} (libre estimado: $${Math.round(avail).toLocaleString('es-AR')}).`;
             } else {
-                const shortfall = item.falta - avail;
+                shortfallARS = item.falta - avail;
                 remainingFree[suggestedAccount] = Math.max(0, avail - item.falta);
                 statusType = 'shortfall';
-                message = `${suggestedAccount} necesitará $${Math.round(shortfall).toLocaleString('es-AR')} más (disponible: $${Math.round(Math.max(0, avail)).toLocaleString('es-AR')}). Conviene hacer pase previo.`;
+                message = `${suggestedAccount} necesitará $${Math.round(shortfallARS).toLocaleString('es-AR')} más (disponible: $${Math.round(Math.max(0, avail)).toLocaleString('es-AR')}). Conviene hacer pase previo.`;
             }
         } else {
             const allowed = priorityOrder.filter(acc => remainingFree[acc] !== undefined && (acc !== 'Galicia' || item.rule.allowGalicia));
             const fullCover = allowed.find(acc => remainingFree[acc] >= item.falta);
             if (fullCover) {
                 suggestedAccount = fullCover;
+                availARS = Math.max(0, remainingFree[fullCover]);
                 remainingFree[fullCover] -= item.falta;
                 statusType = 'ok';
                 message = `Sugerido ${fullCover} por prioridad (libre estimado: $${Math.round(remainingFree[fullCover] + item.falta).toLocaleString('es-AR')}).`;
             } else {
                 const bestAcc = allowed.sort((a, b) => remainingFree[b] - remainingFree[a])[0] || priorityOrder[0] || 'Efectivo';
                 suggestedAccount = bestAcc;
-                const avail = Math.max(0, remainingFree[bestAcc] || 0);
-                const shortfall = Math.max(0, item.falta - avail);
+                availARS = Math.max(0, remainingFree[bestAcc] || 0);
+                shortfallARS = Math.max(0, item.falta - availARS);
                 remainingFree[bestAcc] = 0;
                 statusType = 'shortfall';
-                message = `${bestAcc} necesitará $${Math.round(shortfall).toLocaleString('es-AR')} más para este pago (disponible: $${Math.round(avail).toLocaleString('es-AR')}).`;
+                message = `${bestAcc} necesitará $${Math.round(shortfallARS).toLocaleString('es-AR')} más para este pago (disponible: $${Math.round(availARS).toLocaleString('es-AR')}).`;
             }
         }
 
@@ -619,6 +623,8 @@ export function buildMonthlyPendingPaymentSuggestions({
             ...item,
             suggestedAccount,
             statusType,
+            shortfall: Number(shortfallARS.toFixed(2)),
+            availARS: Number(availARS.toFixed(2)),
             message
         };
     });
