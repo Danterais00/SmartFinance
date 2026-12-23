@@ -1200,46 +1200,69 @@ td:nth-child(3) { white-space: nowrap !important; }
     padding: 6px 26px 6px 10px !important;
     font-size: 12px !important;
 }
-.coverage-suggestion-row {
-    display: flex;
-    justify-content: space-between;
+/* COLUMNA COBERTURA EN SEMÁFORO RAG (v9.20) */
+#accuracy-table {
+    min-width: 880px;
+}
+.rag-cov-cell {
+    vertical-align: middle;
+}
+.rag-cov-badge {
+    display: inline-flex;
+    flex-direction: column;
     align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-    background: var(--bg-input);
-    border: 1px solid var(--border-color);
-    border-left: 3px solid var(--primary);
-    border-radius: 8px;
-    padding: 8px 12px;
-    margin-bottom: 6px;
-    font-size: 12px;
+    justify-content: center;
+    gap: 2px;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.2;
+    padding: 3px 8px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    background: transparent;
+    white-space: nowrap;
+    cursor: default;
 }
-.coverage-suggestion-row.is-shortfall {
-    border-left-color: var(--warning);
-}
-.coverage-suggestion-row.is-card {
-    border-left-color: var(--blue);
-}
-.coverage-suggestion-main {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-}
-.coverage-cat-name {
-    font-weight: 700;
-    color: #ffffff;
-}
-.coverage-cat-amount {
+.rag-cov-badge.is-covered {
     color: var(--text-muted);
-    font-size: 11.5px;
+    flex-direction: row;
+    gap: 5px;
+    font-weight: 500;
 }
-.coverage-suggestion-sub {
-    display: flex;
+.rag-cov-badge.is-ok {
+    color: var(--primary);
+    background: rgba(16, 185, 129, 0.08);
+    border-color: rgba(16, 185, 129, 0.25);
+    flex-direction: row;
+    gap: 5px;
+}
+.rag-cov-badge.is-card {
+    color: #93c5fd;
+    background: rgba(59, 130, 246, 0.1);
+    border-color: rgba(59, 130, 246, 0.28);
+    flex-direction: row;
+    gap: 5px;
+}
+.rag-cov-badge.is-shortfall {
+    color: var(--warning);
+    background: rgba(245, 158, 11, 0.1);
+    border-color: rgba(245, 158, 11, 0.32);
+}
+.rag-cov-badge .rag-cov-line {
+    display: inline-flex;
     align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-    font-size: 11.5px;
-    color: #e5e7eb;
+    gap: 5px;
+}
+.rag-cov-badge .rag-cov-shortfall {
+    font-size: 9.5px;
+    font-weight: 700;
+    font-family: 'Urbanist', sans-serif;
+    color: #fcd34d;
+    line-height: 1.05;
+}
+.rag-cov-badge.is-group-summary {
+    cursor: pointer;
+    font-weight: 700;
 }
 
 
