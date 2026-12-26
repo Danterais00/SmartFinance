@@ -36,10 +36,10 @@
     <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
 
     <!-- Hoja de Estilos con control de versión de caché -->
-    <link rel="stylesheet" href="css/styles.css?v=9.20">
+    <link rel="stylesheet" href="css/styles.css?v=9.21">
 
     <!-- Script Modular Orquestador -->
-    <script type="module" src="js/app.js?v=9.20"></script>
+    <script type="module" src="js/app.js?v=9.21"></script>
 </head>
 <body>
 
@@ -50,7 +50,7 @@
     <div id="login-screen">
         <div class="brand" style="margin-bottom: 24px;">
             <h1>Smart<span>Finance</span></h1>
-            <span class="app-ver-tag">PWA CONSOLE V9.20</span>
+            <span class="app-ver-tag">PWA CONSOLE V9.21</span>
         </div>
         <form id="form-auth-login">
             <div class="input-group">
@@ -186,7 +186,7 @@
             <div class="section-box">
                 <h3>Cuentas Comitentes &amp; Plataformas de Ahorro</h3>
                 <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 15px;">Tenencias consolidadas y rendimientos netos acumulados en el mes seleccionado.</p>
-                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px;" id="brokers-cards-area"></div>
+                <div class="brokers-cards-grid" id="brokers-cards-area"></div>
             </div>
         </main>
 
