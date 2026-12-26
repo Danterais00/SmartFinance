@@ -5,6 +5,24 @@
 
 export const APP_CHANGELOG = [
     {
+        version: "v9.23",
+        fecha: "2026-12-25",
+        tipo: "GRÁFICO DE RENDIMIENTOS MENSUALES EN INVERSIÓN",
+        color: "var(--primary)",
+        icon: "fa-chart-column",
+        archivos: ["sw.js", "index.html", "css/styles.css", "js/state.js", "js/financeEngine.js", "js/charts.js", "js/app.js", "js/pdfReport.js", "js/changelog.js"],
+        descripcion: "Incorporación del gráfico de barras apiladas 'Rendimientos Mensuales por Plataforma (ARS)' exclusivamente dentro de Inversión (debajo de las 4 cajas), sin línea de acumulado: desglose de Inviu, Balanz (incluyendo Balanz Capital), Bull Market Brokers y Mercado Pago Dante con conversión USD usando el tipo de cambio guardado al registrar, filtros independientes 3M / 6M / 12M sin meses futuros vacíos, fila de Micro-KPIs (Acumulado, Promedio Mensual y Mejor Mes), conmutador Lineal / Logarítmica, controles de zoom $ + / - y réplica en el Reporte Auditado en PDF debajo de la tabla 1B."
+    },
+    {
+        version: "v9.22",
+        fecha: "2026-12-25",
+        tipo: "CARGA DIRECTA DE RENDIMIENTO Y FORMATO USD UNIFICADO",
+        color: "var(--primary)",
+        icon: "fa-chart-line",
+        archivos: ["sw.js", "index.html", "css/styles.css", "js/state.js", "js/financeEngine.js", "js/charts.js", "js/app.js", "js/pdfReport.js", "js/changelog.js"],
+        descripcion: "1) Nuevo botón directo 'Rendimiento' en Cargar (5 botones en grilla adaptable) con selector de resultado Ganancia (+) / Pérdida (-) y destino (mantener/reinvertir en la misma cuenta sin generar pase circular, o extraer a otra cuenta con validación), imputando bajo 'Rendimiento Inversiones'; 2) Unificación del formato USD en español argentino (u$d 4.950,89) mediante formatUSD / formatInvestmentReturnParts en Inversiones, Inicio (Donut/leyenda), Conciliación, Importador, Auditoría y Reporte PDF (Sección 1B y 6); 3) Color semántico en 'Rendimiento Mes': gris neutro para $0, verde para positivo y rojo para negativo."
+    },
+    {
         version: "v9.21",
         fecha: "2026-12-25",
         tipo: "CUARTA CAJA MERCADO PAGO DANTE EN INVERSIONES",

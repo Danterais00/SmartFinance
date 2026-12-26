@@ -156,6 +156,7 @@ export const state = {
     editingTransactionId: null,
     selectedCategoryHistoryName: null,
     selectedCategoryHistoryRange: 6,
+    selectedInvestmentHistoryRange: 6,
     ragViewMode: localStorage.getItem('sf_rag_view_mode') || 'NATURALEZA',
     ragExpandedGroups: new Set(),
     fundingRulesConfig: {
@@ -178,7 +179,7 @@ export const state = {
 /**
  * Sanitiza cadenas de texto antes de inyectarlas en el DOM (Protección XSS)
  */
-export const APP_VERSION = '9.21';
+export const APP_VERSION = '9.23';
 
 export function withAssetVersion(assetPath) {
     if (!assetPath || typeof assetPath !== 'string') return assetPath;
@@ -187,6 +188,51 @@ export function withAssetVersion(assetPath) {
     }
     const cleanPath = assetPath.split('?')[0];
     return `${cleanPath}?v=${APP_VERSION}`;
+}
+
+export function formatUSD(val) {
+    const num = Number(val) || 0;
+    const clean = Math.abs(num) < 0.005 ? 0 : num;
+    const absStr = Math.abs(clean).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return `${clean < 0 ? '-' : ''}u$d ${absStr}`;
+}
+
+export function formatSignedUSD(val) {
+    const num = Number(val) || 0;
+    if (Math.abs(num) < 0.005) return 'u$d 0,00';
+    const absStr = Math.abs(num).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return `${num > 0 ? '+' : '-'}u$d ${absStr}`;
+}
+
+export function formatInvestmentReturnParts(rendARS, rendUSD, fxRate = 1) {
+    const rARS = Number(rendARS) || 0;
+    const rUSD = Number(rendUSD) || 0;
+    const hasARS = Math.abs(rARS) >= 0.5;
+    const hasUSD = Math.abs(rUSD) >= 0.005;
+
+    if (!hasARS && !hasUSD) {
+        return { text: '$0', tone: 'neutral' };
+    }
+
+    const safeFx = (Number(fxRate) > 0) ? Number(fxRate) : 1;
+    let text = '$0';
+    let netEquiv = 0;
+
+    if (hasARS && !hasUSD) {
+        const rounded = Math.round(Math.abs(rARS)).toLocaleString('es-AR');
+        text = `${rARS > 0 ? '+' : '-'}$${rounded}`;
+        netEquiv = rARS;
+    } else if (!hasARS && hasUSD) {
+        text = formatSignedUSD(rUSD);
+        netEquiv = rUSD * safeFx;
+    } else {
+        const rounded = Math.round(Math.abs(rARS)).toLocaleString('es-AR');
+        text = `${rARS > 0 ? '+' : '-'}$${rounded} (${formatSignedUSD(rUSD)})`;
+        netEquiv = rARS + (rUSD * safeFx);
+    }
+
+    const tone = netEquiv > 0.01 ? 'positive' : (netEquiv < -0.01 ? 'negative' : 'neutral');
+    return { text, tone };
 }
 
 export function escapeHTML(str) {

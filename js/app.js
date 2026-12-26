@@ -1,4 +1,4 @@
-import { _supabase, fetchMarketData, TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.21';
+import { _supabase, fetchMarketData, TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.23';
 import { 
     state, 
     CUENTAS_OPERATIVAS, 
@@ -8,6 +8,7 @@ import {
     CUENTAS_SISTEMA_TOTAL, 
     MESES_ES, 
     escapeHTML,
+    formatUSD,
     getLocalDateString, 
     getPreviousMonthStr, 
     NATURALEZA_META,
@@ -16,7 +17,7 @@ import {
     syncOfflineQueue, 
     fetchDynamicCategories,
     withAssetVersion 
-} from './state.js?v=9.21';
+} from './state.js?v=9.23';
 import { 
     calcularEstadoRAG, 
     executeFinancialAuditEngine, 
@@ -30,7 +31,7 @@ import {
     recommendPaymentSource,
     buildMonthlyPendingPaymentSuggestions,
     evaluateMonthlyReconciliation
-} from './financeEngine.js?v=9.21';
+} from './financeEngine.js?v=9.23';
 import { 
     renderInteractiveChart, 
     renderInteractiveHistoryChart, 
@@ -45,11 +46,15 @@ import {
     renderDailyBudgetFlowChart,
     toggleDailyFlowScale,
     resetDailyFlowZoom,
-    zoomDailyFlowChart
-} from './charts.js?v=9.21';
-import { exportAuditPDF } from './pdfReport.js?v=9.21';
-import { parseVisaStatement } from './statementImporter.js?v=9.21';
-import { renderChangelogTable } from './changelog.js?v=9.21';
+    zoomDailyFlowChart,
+    renderInvestmentReturnsChart,
+    toggleInvestmentReturnsScale,
+    resetInvestmentReturnsZoom,
+    zoomInvestmentReturnsChart
+} from './charts.js?v=9.23';
+import { exportAuditPDF } from './pdfReport.js?v=9.23';
+import { parseVisaStatement } from './statementImporter.js?v=9.23';
+import { renderChangelogTable } from './changelog.js?v=9.23';
 
 let parsedStatementItems = [];
 
@@ -401,6 +406,10 @@ function switchView(targetViewId, targetTabBtnId) {
     document.getElementById(targetTabBtnId)?.classList.add('active');
     if (targetViewId === 'view-mas' && document.getElementById('subview-graficos')?.classList.contains('active')) {
         refreshAnalyticsCharts();
+    } else if (targetViewId === 'view-inversiones') {
+        requestAnimationFrame(() => {
+            renderInvestmentReturnsChart(state.selectedInvestmentHistoryRange);
+        });
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -818,9 +827,9 @@ function renderMonthlyReconciliationUI() {
     });
 
     const fmtMoney = (val, cur) => {
-        const sym = cur === 'USD' ? 'u$d ' : '$';
         const num = Number(val || 0);
-        return `${num < 0 ? '-' : ''}${sym}${Math.abs(num).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        if (cur === 'USD') return formatUSD(num);
+        return `${num < 0 ? '-' : ''}$${Math.abs(num).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     };
 
     const buildRows = (rows, isInvestment = false) => {
@@ -1213,6 +1222,7 @@ function recalculateFinancialMetrics() {
     buildHistoricalChartData();
     renderCategoryHistoryChart(state.selectedCategoryHistoryName, state.selectedCategoryHistoryRange);
     renderDailyBudgetFlowChart();
+    renderInvestmentReturnsChart(state.selectedInvestmentHistoryRange);
 }
 
 /**
@@ -2143,7 +2153,7 @@ function updateStagingTotals() {
         } 
     });
     const lbl = document.getElementById('import-totals-label');
-    if (lbl) lbl.innerText = `${count} seleccionados | $${Math.round(totalARS).toLocaleString('es-AR')} ARS | u$d ${totalUSD.toFixed(2)} USD`;
+    if (lbl) lbl.innerText = `${count} seleccionados | $${Math.round(totalARS).toLocaleString('es-AR')} ARS | ${formatUSD(totalUSD)} USD`;
 }
 
 function renderStagingTable() {
@@ -2309,6 +2319,21 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('btn-daily-flow-zoom-reset')?.addEventListener('click', resetDailyFlowZoom);
     document.getElementById('btn-daily-flow-zoom-in')?.addEventListener('click', () => zoomDailyFlowChart(0.8));
     document.getElementById('btn-daily-flow-zoom-out')?.addEventListener('click', () => zoomDailyFlowChart(1.25));
+    document.getElementById('btn-inv-returns-scale-toggle')?.addEventListener('click', toggleInvestmentReturnsScale);
+    document.getElementById('btn-inv-returns-zoom-reset')?.addEventListener('click', resetInvestmentReturnsZoom);
+    document.getElementById('btn-inv-returns-zoom-in')?.addEventListener('click', () => zoomInvestmentReturnsChart(0.8));
+    document.getElementById('btn-inv-returns-zoom-out')?.addEventListener('click', () => zoomInvestmentReturnsChart(1.25));
+
+    document.querySelectorAll('.btn-inv-range').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            document.querySelectorAll('.btn-inv-range').forEach(b => b.classList.remove('active'));
+            const targetBtn = e.target.closest('.btn-inv-range');
+            targetBtn.classList.add('active');
+            const range = parseInt(targetBtn.getAttribute('data-range'), 10) || 6;
+            state.selectedInvestmentHistoryRange = range;
+            renderInvestmentReturnsChart(range);
+        });
+    });
 
     // Eventos del Gráfico Histórico por Categoría
     document.getElementById('cat-history-category-select')?.addEventListener('change', (e) => {
@@ -2316,9 +2341,9 @@ document.addEventListener('DOMContentLoaded', () => {
         renderCategoryHistoryChart(state.selectedCategoryHistoryName, state.selectedCategoryHistoryRange);
     });
 
-    document.querySelectorAll('.btn-range-pill:not(.btn-rag-mode)').forEach(btn => {
+    document.querySelectorAll('.btn-range-pill:not(.btn-rag-mode):not(.btn-inv-range)').forEach(btn => {
         btn.addEventListener('click', (e) => {
-            document.querySelectorAll('.btn-range-pill:not(.btn-rag-mode)').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.btn-range-pill:not(.btn-rag-mode):not(.btn-inv-range)').forEach(b => b.classList.remove('active'));
             const targetBtn = e.target.closest('.btn-range-pill');
             targetBtn.classList.add('active');
             const range = parseInt(targetBtn.getAttribute('data-range'), 10) || 6;
@@ -2371,13 +2396,22 @@ document.addEventListener('DOMContentLoaded', () => {
         const elDestino = document.getElementById('uni-destino');
         const boxCat = document.getElementById('box-uni-categoria');
         const boxDevengamiento = document.getElementById('box-uni-devengamiento');
+        const boxRendSigno = document.getElementById('box-uni-rend-signo');
+        const elRendSigno = document.getElementById('uni-rend-signo');
         const boxPureza = document.getElementById('box-uni-pureza');
+        const elPureza = document.getElementById('uni-pureza');
         const boxExcluir = document.getElementById('box-uni-excluir');
         const boxMontoDestino = document.getElementById('box-uni-monto-destino');
         const elMontoDestino = document.getElementById('uni-monto-destino');
+        const elConcepto = document.getElementById('uni-concepto');
         const lblOrigen = document.getElementById('lbl-uni-origen');
 
-        const needsDestino = (t === 'TRANSFERENCIA' || t === 'CAMBIO_DIVISAS' || t === 'RENDIMIENTO');
+        if (t === 'RENDIMIENTO' && uniOrigen && CUENTAS_TARJETAS.includes(uniOrigen.value) && CUENTAS_COMITENTES.length > 0) {
+            uniOrigen.value = CUENTAS_COMITENTES[0];
+        }
+
+        const purezaVal = elPureza ? elPureza.value : 'REINVERSION';
+        const needsDestino = (t === 'TRANSFERENCIA' || t === 'CAMBIO_DIVISAS' || (t === 'RENDIMIENTO' && purezaVal === 'EXTRACCION'));
         if (boxDestino) boxDestino.style.display = needsDestino ? 'block' : 'none';
         if (elDestino) elDestino.required = needsDestino;
 
@@ -2386,14 +2420,31 @@ document.addEventListener('DOMContentLoaded', () => {
             boxDevengamiento.style.display = (t === 'INGRESO') ? 'block' : 'none';
             if (t === 'INGRESO') updateIncomeAccrualOptions();
         }
+        if (boxRendSigno) boxRendSigno.style.display = (t === 'RENDIMIENTO') ? 'block' : 'none';
+        if (elRendSigno) {
+            if (t === 'RENDIMIENTO' && purezaVal === 'EXTRACCION') {
+                elRendSigno.value = 'GANANCIA';
+                elRendSigno.disabled = true;
+            } else {
+                elRendSigno.disabled = false;
+            }
+        }
         if (boxPureza) boxPureza.style.display = (t === 'RENDIMIENTO') ? 'block' : 'none';
         if (boxExcluir) boxExcluir.style.display = (t === 'GASTO' && !esTarjeta) ? 'block' : 'none';
         
         if (boxMontoDestino) boxMontoDestino.style.display = (t === 'CAMBIO_DIVISAS') ? 'block' : 'none';
         if (elMontoDestino) elMontoDestino.required = (t === 'CAMBIO_DIVISAS');
+
+        if (elConcepto) {
+            elConcepto.placeholder = (t === 'RENDIMIENTO')
+                ? 'Ej: FCI diciembre, intereses MP, dividendos...'
+                : 'Ej: Compra Coto, Nafta YPF, Pago resumen...';
+        }
         
         if (lblOrigen) {
-            const labelText = (t === 'INGRESO') ? 'Cuenta Receptora' : 'Cuenta Débito / Origen';
+            const labelText = (t === 'INGRESO')
+                ? 'Cuenta Receptora'
+                : (t === 'RENDIMIENTO' ? 'Plataforma / Cuenta de Inversión' : 'Cuenta Débito / Origen');
             if (lblOrigen.tagName === 'LABEL') {
                 lblOrigen.innerText = labelText;
             } else {
@@ -2404,6 +2455,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
     window.updateUnifiedFormUI = updateUnifiedFormUI;
     document.getElementById('uni-origen')?.addEventListener('change', updateUnifiedFormUI);
+    document.getElementById('uni-pureza')?.addEventListener('change', updateUnifiedFormUI);
     document.getElementById('uni-fecha')?.addEventListener('change', updateIncomeAccrualOptions);
 
     const hoyIso = getLocalDateString();
@@ -2437,6 +2489,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const elCat = document.getElementById('uni-categoria');
             const elMoneda = document.getElementById('uni-moneda');
             const elPureza = document.getElementById('uni-pureza');
+            const elRendSigno = document.getElementById('uni-rend-signo');
             const elExcluir = document.getElementById('uni-excluir');
             const elMontoDestino = document.getElementById('uni-monto-destino');
             const elPeriodoImputacion = document.getElementById('uni-periodo-imputacion');
@@ -2463,6 +2516,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
 
+            if (opType === 'RENDIMIENTO' && elPureza && elPureza.value === 'EXTRACCION' && origenVal === destinoVal) {
+                window.UI.showAppAlert("Operación Inválida", "La cuenta origen y la cuenta destino del rendimiento no pueden ser la misma.");
+                return;
+            }
+
             if (opType === 'CAMBIO_DIVISAS' && (!isFinite(montoDestNum) || montoDestNum <= 0)) {
                 window.UI.showAppAlert("Importe Destino Requerido", "Debés ingresar el importe equivalente recibido mayor a cero.");
                 return;
@@ -2483,6 +2541,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 categoria: elCat ? elCat.value : '',
                 moneda: elMoneda ? elMoneda.value : 'ARS',
                 pureza: elPureza ? elPureza.value : 'REINVERSION',
+                rendimientoSigno: elRendSigno ? elRendSigno.value : 'GANANCIA',
                 excluirGasto: elExcluir ? elExcluir.checked : false,
                 montoDestino: montoDestNum,
                 periodoImputacion: periodoImputacionVal
@@ -2516,11 +2575,15 @@ document.addEventListener('DOMContentLoaded', () => {
             if (error) {
                 window.UI.showAppAlert("Error al Guardar", error.message);
             } else {
-                window.UI.showToast(periodoImputacionVal ? `Ingreso devengado a ${periodoImputacionVal}` : "Movimiento registrado con éxito");
+                const okMsg = periodoImputacionVal
+                    ? `Ingreso devengado a ${periodoImputacionVal}`
+                    : (opType === 'RENDIMIENTO' ? "Rendimiento registrado con éxito" : "Movimiento registrado con éxito");
+                window.UI.showToast(okMsg);
                 if (elMonto) { elMonto.value = ""; elMonto.focus(); }
                 if (elConcepto) elConcepto.value = "";
                 if (elMontoDestino) elMontoDestino.value = "";
                 if (elPeriodoImputacion) elPeriodoImputacion.value = "";
+                if (elRendSigno) elRendSigno.value = "GANANCIA";
                 loadUserDataFromDatabase();
             }
         } catch (err) {
