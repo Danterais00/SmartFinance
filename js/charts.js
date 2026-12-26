@@ -1,6 +1,6 @@
-import { state, CUENTAS_COMITENTES, resolveCategoryNature, escapeHTML, getLocalDateString } from './state.js?v=9.20';
-import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.20';
-import { convertTransactionToARS, isComputableBudgetExpense, buildDailyBudgetFlowData } from './financeEngine.js?v=9.20';
+import { state, CUENTAS_COMITENTES, CUENTAS_COMITENTES_META, resolveCategoryNature, escapeHTML, getLocalDateString } from './state.js?v=9.21';
+import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.21';
+import { convertTransactionToARS, isComputableBudgetExpense, buildDailyBudgetFlowData } from './financeEngine.js?v=9.21';
 
 const performanceCharts = {
     FIJO: null,
@@ -296,10 +296,17 @@ export function renderSavingsPatrimonialTab(balancesARS, balancesUSD, brokerARS,
         }
 
         const totalEquivARS = saldoARS + (saldoUSD * TIPO_CAMBIO_PRESUPUESTO);
+        const subtitle = CUENTAS_COMITENTES_META[b]?.subtitle || '';
+        const subtitleHTML = subtitle
+            ? `<div class="broker-subtitle">${escapeHTML(subtitle)}</div>`
+            : '';
 
         area.innerHTML += `
             <div class="broker-card">
-                <div class="broker-title"><i class="fa-solid fa-vault"></i> ${escapeHTML(b)}</div>
+                <div class="broker-header">
+                    <div class="broker-title"><i class="fa-solid fa-vault"></i> ${escapeHTML(b)}</div>
+                    ${subtitleHTML}
+                </div>
                 <div style="font-size: 19px; font-weight: 700; font-family: 'Urbanist'; color: #fff;">
                     $${Math.round(totalEquivARS).toLocaleString('es-AR')}
                 </div>

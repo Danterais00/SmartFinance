@@ -1,8 +1,9 @@
-import { _supabase, fetchMarketData, TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.20';
+import { _supabase, fetchMarketData, TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.21';
 import { 
     state, 
     CUENTAS_OPERATIVAS, 
     CUENTAS_COMITENTES, 
+    CUENTAS_COMITENTES_META, 
     CUENTAS_TARJETAS,
     CUENTAS_SISTEMA_TOTAL, 
     MESES_ES, 
@@ -15,7 +16,7 @@ import {
     syncOfflineQueue, 
     fetchDynamicCategories,
     withAssetVersion 
-} from './state.js?v=9.20';
+} from './state.js?v=9.21';
 import { 
     calcularEstadoRAG, 
     executeFinancialAuditEngine, 
@@ -29,7 +30,7 @@ import {
     recommendPaymentSource,
     buildMonthlyPendingPaymentSuggestions,
     evaluateMonthlyReconciliation
-} from './financeEngine.js?v=9.20';
+} from './financeEngine.js?v=9.21';
 import { 
     renderInteractiveChart, 
     renderInteractiveHistoryChart, 
@@ -45,10 +46,10 @@ import {
     toggleDailyFlowScale,
     resetDailyFlowZoom,
     zoomDailyFlowChart
-} from './charts.js?v=9.20';
-import { exportAuditPDF } from './pdfReport.js?v=9.20';
-import { parseVisaStatement } from './statementImporter.js?v=9.20';
-import { renderChangelogTable } from './changelog.js?v=9.20';
+} from './charts.js?v=9.21';
+import { exportAuditPDF } from './pdfReport.js?v=9.21';
+import { parseVisaStatement } from './statementImporter.js?v=9.21';
+import { renderChangelogTable } from './changelog.js?v=9.21';
 
 let parsedStatementItems = [];
 
@@ -840,8 +841,10 @@ function renderMonthlyReconciliationUI() {
             }
 
             const cierreColor = (r.cierreStatus === 'Ajustado' || r.cierreStatus === 'Cuadrado') ? 'var(--primary)' : (r.cierreStatus === 'Pendiente' ? 'var(--warning)' : 'var(--text-muted)');
+            const accSubtitle = isInvestment ? (CUENTAS_COMITENTES_META[r.account]?.subtitle || '') : '';
+            const accSubtitleHTML = accSubtitle ? `<small class="recon-acc-subtitle">${escapeHTML(accSubtitle)}</small>` : '';
             return `<tr>
-                <td style="font-weight: 600;">${escapeHTML(r.account)}${curBadge}</td>
+                <td style="font-weight: 600;">${escapeHTML(r.account)}${curBadge}${accSubtitleHTML}</td>
                 <td style="text-align: right; white-space: nowrap;">${fmtMoney(r.sfBalance, r.currency)}</td>
                 <td style="text-align: right;">
                     <input type="number" step="0.01" class="recon-real-input" data-recon-key="${escapeHTML(r.key)}" value="${inputVal}" placeholder="Sin relevar">

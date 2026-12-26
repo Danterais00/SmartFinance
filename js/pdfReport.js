@@ -1,6 +1,6 @@
-import { state, CUENTAS_OPERATIVAS, CUENTAS_COMITENTES, CUENTAS_TARJETAS, NATURALEZA_META, resolveCategoryNature, getLocalDateString } from './state.js?v=9.20';
-import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.20';
-import { convertTransactionToARS, isComputableBudgetExpense, sortCategoriesByNature, sortExcessCategoriesByAmount, buildDailyBudgetFlowData } from './financeEngine.js?v=9.20';
+import { state, CUENTAS_OPERATIVAS, CUENTAS_COMITENTES, CUENTAS_COMITENTES_META, CUENTAS_TARJETAS, NATURALEZA_META, resolveCategoryNature, getLocalDateString } from './state.js?v=9.21';
+import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.21';
+import { convertTransactionToARS, isComputableBudgetExpense, sortCategoriesByNature, sortExcessCategoriesByAmount, buildDailyBudgetFlowData } from './financeEngine.js?v=9.21';
 
 /**
  * Renderiza un gráfico de Chart.js fuera de pantalla y devuelve su imagen PNG
@@ -175,9 +175,112 @@ export async function exportAuditPDF(auditResult) {
         });
 
         // ==========================================
+        // 1B. CUENTAS COMITENTES & PLATAFORMAS DE AHORRO
+        // ==========================================
+        y = doc.lastAutoTable.finalY + 9;
+        if (y > 225) {
+            doc.addPage();
+            y = 20;
+        }
+        doc.setFontSize(11.5);
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(30, 41, 59);
+        doc.text("1B. Cuentas Comitentes & Plataformas de Ahorro", 14, y);
+
+        let sumPlatARS = 0;
+        let sumPlatUSD = 0;
+        let sumPlatEquivARS = 0;
+        let sumPlatRendARS = 0;
+        let sumPlatRendUSD = 0;
+
+        const platformsBody = CUENTAS_COMITENTES.map(b => {
+            let saldoARS = state.currentAccountBalancesARS[b] || 0;
+            let saldoUSD = state.currentAccountBalancesUSD[b] || 0;
+            let rendARS = state.brokerEarningsARS[b] || 0;
+            let rendUSD = state.brokerEarningsUSD[b] || 0;
+
+            if (b === 'Balanz' && !saldoARS && !saldoUSD) {
+                saldoARS = (state.currentAccountBalancesARS['Balanz Capital'] || 0) || saldoARS;
+                saldoUSD = (state.currentAccountBalancesUSD['Balanz Capital'] || 0) || saldoUSD;
+                rendARS = (state.brokerEarningsARS['Balanz Capital'] || 0) || rendARS;
+                rendUSD = (state.brokerEarningsUSD['Balanz Capital'] || 0) || rendUSD;
+            }
+
+            const totalEquivARS = saldoARS + (saldoUSD * TIPO_CAMBIO_PRESUPUESTO);
+            sumPlatARS += saldoARS;
+            sumPlatUSD += saldoUSD;
+            sumPlatEquivARS += totalEquivARS;
+            sumPlatRendARS += rendARS;
+            sumPlatRendUSD += rendUSD;
+
+            const sub = CUENTAS_COMITENTES_META[b]?.subtitle;
+            const displayLabel = sub ? `${b} (${sub})` : b;
+            const rendStr = `${rendARS >= 0 ? '+' : '-'}$${Math.round(Math.abs(rendARS)).toLocaleString('es-AR')}${rendUSD !== 0 ? ` (${rendUSD > 0 ? '+' : '-'}u$d ${Math.abs(rendUSD).toFixed(2)})` : ''}`;
+
+            return [
+                displayLabel,
+                `${saldoARS < 0 ? '-' : ''}$${Math.round(Math.abs(saldoARS)).toLocaleString('es-AR')}`,
+                `${saldoUSD < 0 ? '-' : ''}u$d ${Math.abs(saldoUSD).toFixed(2)}`,
+                `${totalEquivARS < 0 ? '-' : ''}$${Math.round(Math.abs(totalEquivARS)).toLocaleString('es-AR')}`,
+                rendStr
+            ];
+        });
+
+        const totalRendStr = `${sumPlatRendARS >= 0 ? '+' : '-'}$${Math.round(Math.abs(sumPlatRendARS)).toLocaleString('es-AR')}${sumPlatRendUSD !== 0 ? ` (${sumPlatRendUSD > 0 ? '+' : '-'}u$d ${Math.abs(sumPlatRendUSD).toFixed(2)})` : ''}`;
+        platformsBody.push([
+            'Total Plataformas (sin duplicar Patrimonio)',
+            `${sumPlatARS < 0 ? '-' : ''}$${Math.round(Math.abs(sumPlatARS)).toLocaleString('es-AR')}`,
+            `${sumPlatUSD < 0 ? '-' : ''}u$d ${Math.abs(sumPlatUSD).toFixed(2)}`,
+            `${sumPlatEquivARS < 0 ? '-' : ''}$${Math.round(Math.abs(sumPlatEquivARS)).toLocaleString('es-AR')}`,
+            totalRendStr
+        ]);
+
+        doc.autoTable({
+            startY: y + 3,
+            head: [['Plataforma', 'Saldo ARS', 'Saldo USD', 'Total Equiv. ARS', 'Rendimiento Mes']],
+            body: platformsBody,
+            theme: 'grid',
+            headStyles: { fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 8.5 },
+            styles: { font: 'helvetica', fontSize: 8.2, cellPadding: 2.3 },
+            columnStyles: {
+                0: { cellWidth: 62 },
+                1: { halign: 'right' },
+                2: { halign: 'right' },
+                3: { halign: 'right', fontStyle: 'bold' },
+                4: { halign: 'right', fontStyle: 'bold' }
+            },
+            didParseCell: function(data) {
+                if (data.section === 'body') {
+                    const isTotalRow = data.row.index === platformsBody.length - 1;
+                    if (isTotalRow) {
+                        data.cell.styles.fillColor = [226, 232, 240];
+                        data.cell.styles.textColor = [15, 23, 42];
+                        data.cell.styles.fontStyle = 'bold';
+                    }
+                    if (data.column.index === 4) {
+                        const txt = String(data.cell.raw || '');
+                        if (txt === '+$0' || txt === '-$0') data.cell.styles.textColor = [107, 114, 128];
+                        else if (txt.startsWith('-$')) data.cell.styles.textColor = [239, 68, 68];
+                        else data.cell.styles.textColor = [16, 185, 129];
+                    }
+                }
+            }
+        });
+
+        y = doc.lastAutoTable.finalY + 3.5;
+        doc.setFont('helvetica', 'italic');
+        doc.setFontSize(7.5);
+        doc.setTextColor(107, 114, 128);
+        doc.text("Nota: Mercado Pago Dante comparte saldo con Liquidez Operativa y se contabiliza una sola vez en el Patrimonio Neto.", 14, y);
+
+        // ==========================================
         // 2. DESEMPEÑO PRESUPUESTARIO POR CATEGORÍA (RAG)
         // ==========================================
-        y = doc.lastAutoTable.finalY + 10;
+        y += 8;
+        if (y > 225) {
+            doc.addPage();
+            y = 20;
+        }
         doc.setFontSize(13);
         doc.setFont('helvetica', 'bold');
         doc.setTextColor(30, 41, 59);
@@ -844,14 +947,18 @@ export async function exportAuditPDF(auditResult) {
                         doc.addPage();
                         y = 20;
                     }
-                    const invBody = invChecked.map(r => [
-                        `${r.account} (${r.currency})`,
+                    const invBody = invChecked.map(r => {
+                        const invSub = CUENTAS_COMITENTES_META[r.account]?.subtitle;
+                        const invLabel = invSub ? `${r.account} - ${invSub} (${r.currency})` : `${r.account} (${r.currency})`;
+                        return [
+                        invLabel,
                         fmtCur(r.sfBalance, r.currency),
                         fmtCur(r.realBalance, r.currency),
                         `${r.diff > 0 ? '+' : ''}${fmtCur(r.diff, r.currency)}`,
                         r.status,
                         r.cierreStatus || '-'
-                    ]);
+                    ];
+                    });
 
                     doc.autoTable({
                         startY: y,

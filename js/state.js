@@ -129,7 +129,10 @@ export function resolveCategoryNature(categoryName, dbNaturaleza = null, fechaVe
 }
 
 export const CUENTAS_OPERATIVAS = ["Santander", "Efectivo", "Mercado Pago Dante", "Mercado Pago Lore", "Galicia"];
-export const CUENTAS_COMITENTES = ["Inviu", "Balanz", "Bull Market Brokers"];
+export const CUENTAS_COMITENTES = ["Inviu", "Balanz", "Bull Market Brokers", "Mercado Pago Dante"];
+export const CUENTAS_COMITENTES_META = {
+    'Mercado Pago Dante': { subtitle: 'Cuenta remunerada' }
+};
 export const CUENTAS_TARJETAS = ["Tarjeta de Crédito Galicia", "Tarjeta de Crédito Santander", "Tarjeta de Crédito Mercado Pago"];
 export const CUENTAS_SISTEMA_TOTAL = [...new Set([...CUENTAS_OPERATIVAS, ...CUENTAS_COMITENTES, ...CUENTAS_TARJETAS])];
 export const MESES_ES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -175,7 +178,7 @@ export const state = {
 /**
  * Sanitiza cadenas de texto antes de inyectarlas en el DOM (Protección XSS)
  */
-export const APP_VERSION = '9.20';
+export const APP_VERSION = '9.21';
 
 export function withAssetVersion(assetPath) {
     if (!assetPath || typeof assetPath !== 'string') return assetPath;

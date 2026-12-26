@@ -5,6 +5,15 @@
 
 export const APP_CHANGELOG = [
     {
+        version: "v9.21",
+        fecha: "2026-12-25",
+        tipo: "CUARTA CAJA MERCADO PAGO DANTE EN INVERSIONES",
+        color: "var(--primary)",
+        icon: "fa-vault",
+        archivos: ["sw.js", "index.html", "css/styles.css", "js/state.js", "js/financeEngine.js", "js/charts.js", "js/app.js", "js/pdfReport.js", "js/changelog.js"],
+        descripcion: "Incorporación de 'Mercado Pago Dante' como cuarta caja en Inversión -> Cuentas Comitentes & Plataformas de Ahorro (grilla simétrica 2x2) con subtítulo 'Cuenta remunerada' y formato idéntico a Inviu, Balanz y Bull Market Brokers (incluyendo línea USD: u$d 0.00). Opción A: cuenta compartida sin duplicar Patrimonio Neto ni Inicio. En Conciliación de Saldos de Cierre (Ajustes técnicos y Sección 6 del PDF) pasa exclusivamente a la tabla Inversiones / Comitentes. Incorporación de la subsección 1B 'Cuentas Comitentes & Plataformas de Ahorro' en el Reporte Auditado en PDF."
+    },
+    {
         version: "v9.20",
         fecha: "2026-12-23",
         tipo: "COLUMNA COBERTURA INTEGRADA EN SEMÁFORO RAG",

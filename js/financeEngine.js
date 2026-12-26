@@ -1,5 +1,5 @@
-import { state, CUENTAS_OPERATIVAS, CUENTAS_COMITENTES, CUENTAS_TARJETAS, resolveCategoryNature, getLocalDateString } from './state.js?v=9.20';
-import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.20';
+import { state, CUENTAS_OPERATIVAS, CUENTAS_COMITENTES, CUENTAS_TARJETAS, resolveCategoryNature, getLocalDateString } from './state.js?v=9.21';
+import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.21';
 
 /**
  * Generador estándar de UUID v4 compatible al 100% con el tipo de datos UUID de PostgreSQL.
@@ -711,7 +711,11 @@ export function evaluateMonthlyReconciliation({
         return isFinite(n) ? n : null;
     };
 
-    (operationalAccounts || []).forEach(acc => {
+    // Las cuentas compartidas con Inversiones / Comitentes se concilian exclusivamente en la tabla de Inversiones
+    const invAccounts = [...new Set(investmentAccounts || [])];
+    const opAccounts = [...new Set(operationalAccounts || [])].filter(acc => !invAccounts.includes(acc));
+
+    opAccounts.forEach(acc => {
         ['ARS', 'USD'].forEach(cur => {
             const key = `${acc}__${cur}`;
             const sfBalPost = cur === 'USD' ? (parseFloat(balancesUSD[acc]) || 0) : (parseFloat(balancesARS[acc]) || 0);
@@ -759,7 +763,7 @@ export function evaluateMonthlyReconciliation({
         });
     });
 
-    (investmentAccounts || []).forEach(acc => {
+    invAccounts.forEach(acc => {
         ['ARS', 'USD'].forEach(cur => {
             const key = `${acc}__${cur}`;
             const sfBalPost = cur === 'USD' ? (parseFloat(balancesUSD[acc]) || 0) : (parseFloat(balancesARS[acc]) || 0);
