@@ -1,6 +1,6 @@
-import { state, CUENTAS_OPERATIVAS, CUENTAS_COMITENTES, CUENTAS_COMITENTES_META, CUENTAS_TARJETAS, NATURALEZA_META, resolveCategoryNature, formatUSD, formatInvestmentReturnParts, getLocalDateString } from './state.js?v=9.23';
-import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.23';
-import { convertTransactionToARS, isComputableBudgetExpense, sortCategoriesByNature, sortExcessCategoriesByAmount, buildDailyBudgetFlowData, buildMonthlyInvestmentReturnsData } from './financeEngine.js?v=9.23';
+import { state, CUENTAS_OPERATIVAS, CUENTAS_COMITENTES, CUENTAS_COMITENTES_META, CUENTAS_TARJETAS, NATURALEZA_META, resolveCategoryNature, formatUSD, formatInvestmentReturnParts, getLocalDateString } from './state.js?v=9.24';
+import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.24';
+import { convertTransactionToARS, isComputableBudgetExpense, sortCategoriesByNature, sortExcessCategoriesByAmount, buildDailyBudgetFlowData, buildMonthlyInvestmentReturnsData } from './financeEngine.js?v=9.24';
 
 /**
  * Renderiza un gráfico de Chart.js fuera de pantalla y devuelve su imagen PNG
@@ -348,9 +348,9 @@ export async function exportAuditPDF(auditResult) {
             const imgInv = await captureOffscreenChart(chartInvCfg, 960, 340);
             if (imgInv) {
                 const fmtInvKpi = (v) => (Math.abs(v) < 0.5 ? '$0' : `${v > 0 ? '+' : '-'}$${Math.round(Math.abs(v)).toLocaleString('es-AR')}`);
-                const bestTxt = invReturns.bestMonth?.label
-                    ? `${invReturns.bestMonth.label} (${fmtInvKpi(invReturns.bestMonth.value)})`
-                    : 'Sin rendimientos';
+                const curMonthTxt = invReturns.isFutureSelectedMonth
+                    ? `${invReturns.currentMonthLabel} (mes futuro)`
+                    : invReturns.currentMonthLabel;
                 doc.setFontSize(9.5);
                 doc.setFont('helvetica', 'bold');
                 doc.setTextColor(75, 85, 99);
@@ -358,7 +358,7 @@ export async function exportAuditPDF(auditResult) {
                 doc.setFont('helvetica', 'normal');
                 doc.setFontSize(7.8);
                 doc.setTextColor(107, 114, 128);
-                doc.text(`Acumulado: ${fmtInvKpi(invReturns.totalAccumulated)}  |  Promedio Mensual: ${fmtInvKpi(invReturns.monthlyAverage)}  |  Mejor Mes: ${bestTxt}`, 14, y + 4);
+                doc.text(`Rendimiento del mes en curso (${curMonthTxt}): ${fmtInvKpi(invReturns.currentMonthReturn)}  |  Rendimiento Acumulado (12M, ${invReturns.range12Label}): ${fmtInvKpi(invReturns.accumulated12M)}`, 14, y + 4);
                 doc.addImage(imgInv, 'PNG', 14, y + 6.5, 182, 64);
                 y += 73;
             }

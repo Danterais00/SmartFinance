@@ -5,6 +5,15 @@
 
 export const APP_CHANGELOG = [
     {
+        version: "v9.24",
+        fecha: "2026-12-25",
+        tipo: "AJUSTE DE CAJAS KPI EN RENDIMIENTOS DE INVERSIÓN",
+        color: "var(--primary)",
+        icon: "fa-chart-column",
+        archivos: ["sw.js", "index.html", "js/financeEngine.js", "js/charts.js", "js/pdfReport.js", "js/state.js", "js/app.js", "js/statementImporter.js", "js/changelog.js"],
+        descripcion: "Actualización de las tarjetas resumen del gráfico 'Rendimientos Mensuales por Plataforma (ARS)' en Inversión y su línea equivalente en el Reporte Auditado en PDF (debajo de 1B): se eliminan 'Promedio Mensual', 'Mejor Mes' y 'Rendimiento Acumulado (6M)' dinámico, reemplazándolas por dos cajas fijas de izquierda a derecha: 'Rendimiento del mes en curso' (mes del selector superior, mostrando $0 si es futuro) y 'Rendimiento Acumulado (12M)' (siempre 12 meses fijos con corte en hoy ante meses futuros). Los botones 3M / 6M / 12M controlan únicamente las barras del gráfico."
+    },
+    {
         version: "v9.23",
         fecha: "2026-12-25",
         tipo: "GRÁFICO DE RENDIMIENTOS MENSUALES EN INVERSIÓN",

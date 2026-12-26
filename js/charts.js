@@ -1,6 +1,6 @@
-import { state, CUENTAS_COMITENTES, CUENTAS_COMITENTES_META, resolveCategoryNature, escapeHTML, formatUSD, formatInvestmentReturnParts, getLocalDateString } from './state.js?v=9.23';
-import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.23';
-import { convertTransactionToARS, isComputableBudgetExpense, buildDailyBudgetFlowData, buildMonthlyInvestmentReturnsData } from './financeEngine.js?v=9.23';
+import { state, CUENTAS_COMITENTES, CUENTAS_COMITENTES_META, resolveCategoryNature, escapeHTML, formatUSD, formatInvestmentReturnParts, getLocalDateString } from './state.js?v=9.24';
+import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.24';
+import { convertTransactionToARS, isComputableBudgetExpense, buildDailyBudgetFlowData, buildMonthlyInvestmentReturnsData } from './financeEngine.js?v=9.24';
 
 const performanceCharts = {
     FIJO: null,
@@ -1216,25 +1216,20 @@ export function renderInvestmentReturnsChart(monthsCount) {
 
     const kpiContainer = document.getElementById('inv-returns-kpis-container');
     if (kpiContainer) {
-        const bestSub = (data.bestMonth && data.bestMonth.label)
-            ? escapeHTML(data.bestMonth.label)
-            : 'Sin rendimientos';
+        const currentSub = data.isFutureSelectedMonth
+            ? `${escapeHTML(data.currentMonthLabel)} (mes futuro)`
+            : escapeHTML(data.currentMonthLabel);
 
         kpiContainer.innerHTML = `
             <div class="micro-kpi-card">
-                <span class="micro-kpi-title">Rendimiento Acumulado (${n}M)</span>
-                <span class="micro-kpi-val" style="color: ${toneColor(data.totalAccumulated)};">${fmtSignedARS(data.totalAccumulated)}</span>
-                <span class="micro-kpi-sub">Suma de las 4 plataformas</span>
+                <span class="micro-kpi-title">Rendimiento del mes en curso</span>
+                <span class="micro-kpi-val" style="color: ${toneColor(data.currentMonthReturn)};">${fmtSignedARS(data.currentMonthReturn)}</span>
+                <span class="micro-kpi-sub">${currentSub}</span>
             </div>
             <div class="micro-kpi-card">
-                <span class="micro-kpi-title">Promedio Mensual</span>
-                <span class="micro-kpi-val" style="color: ${toneColor(data.monthlyAverage)};">${fmtSignedARS(data.monthlyAverage)}</span>
-                <span class="micro-kpi-sub">Sobre ${n} meses</span>
-            </div>
-            <div class="micro-kpi-card">
-                <span class="micro-kpi-title">Mejor Mes</span>
-                <span class="micro-kpi-val" style="color: ${toneColor(data.bestMonth.value)};">${fmtSignedARS(data.bestMonth.value)}</span>
-                <span class="micro-kpi-sub">${bestSub}</span>
+                <span class="micro-kpi-title">Rendimiento Acumulado (12M)</span>
+                <span class="micro-kpi-val" style="color: ${toneColor(data.accumulated12M)};">${fmtSignedARS(data.accumulated12M)}</span>
+                <span class="micro-kpi-sub">${escapeHTML(data.range12Label)}</span>
             </div>
         `;
     }

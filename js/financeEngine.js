@@ -1,5 +1,5 @@
-import { state, CUENTAS_OPERATIVAS, CUENTAS_COMITENTES, CUENTAS_TARJETAS, resolveCategoryNature, formatUSD, getLocalDateString } from './state.js?v=9.23';
-import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.23';
+import { state, CUENTAS_OPERATIVAS, CUENTAS_COMITENTES, CUENTAS_TARJETAS, resolveCategoryNature, formatUSD, getLocalDateString } from './state.js?v=9.24';
+import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.24';
 
 /**
  * Generador estándar de UUID v4 compatible al 100% con el tipo de datos UUID de PostgreSQL.
@@ -149,6 +149,29 @@ export function buildMonthlyInvestmentReturnsData({
         timeline.push({ periodo: pStr, label: lbl });
     }
 
+    const currentRealPeriod = `${currY}-${String(currM).padStart(2, '0')}`;
+    const isFutureSelectedMonth = periodStr > currentRealPeriod;
+    const currentMonthLabel = `${mesesAbrev[actM - 1]} ${String(actY).substring(2)}`;
+
+    // Ventana fija de 12 meses terminando en el mes seleccionado (o mes actual si se eligió un mes futuro)
+    const periods12Set = new Set();
+    let first12Label = '';
+    let last12Label = '';
+    for (let i = 11; i >= 0; i--) {
+        let curM = limitM - i;
+        let curY = limitY;
+        while (curM <= 0) {
+            curM += 12;
+            curY -= 1;
+        }
+        const p12 = `${curY}-${String(curM).padStart(2, '0')}`;
+        const lbl12 = `${mesesAbrev[curM - 1]} ${String(curY).substring(2)}`;
+        periods12Set.add(p12);
+        if (i === 11) first12Label = lbl12;
+        if (i === 0) last12Label = lbl12;
+    }
+    const range12Label = `${first12Label} – ${last12Label}`;
+
     const accounts = [...new Set(investmentAccounts || [])];
     const hasBalanz = accounts.includes('Balanz');
     const seriesByAccount = {};
@@ -156,12 +179,13 @@ export function buildMonthlyInvestmentReturnsData({
         seriesByAccount[acc] = new Array(n).fill(0);
     });
 
+    let currentMonthReturn = 0;
+    let accumulated12M = 0;
+
     (transactions || []).forEach(t => {
         if (!t || !t.fecha || t.categoria !== 'Rendimiento Inversiones') return;
         if (t.tipo !== 'ingreso' && t.tipo !== 'gasto') return;
         const p = t.fecha.substring(0, 7);
-        const idx = periodIndexMap[p];
-        if (idx === undefined) return;
 
         let accName = t.cuenta;
         if (hasBalanz && accName === 'Balanz Capital') {
@@ -171,7 +195,17 @@ export function buildMonthlyInvestmentReturnsData({
 
         const arsVal = convertTransactionToARS(t);
         const signed = (t.tipo === 'gasto') ? -arsVal : arsVal;
-        seriesByAccount[accName][idx] += signed;
+
+        const idx = periodIndexMap[p];
+        if (idx !== undefined) {
+            seriesByAccount[accName][idx] += signed;
+        }
+        if (!isFutureSelectedMonth && p === periodStr) {
+            currentMonthReturn += signed;
+        }
+        if (periods12Set.has(p)) {
+            accumulated12M += signed;
+        }
     });
 
     accounts.forEach(acc => {
@@ -221,6 +255,11 @@ export function buildMonthlyInvestmentReturnsData({
         totalAccumulated,
         monthlyAverage,
         bestMonth,
+        currentMonthReturn: Number(currentMonthReturn.toFixed(2)),
+        currentMonthLabel,
+        isFutureSelectedMonth,
+        accumulated12M: Number(accumulated12M.toFixed(2)),
+        range12Label,
         hasNegative,
         hasZeroOrNegativeSegment,
         hasAnyNonZero
