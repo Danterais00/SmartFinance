@@ -5,6 +5,15 @@
 
 export const APP_CHANGELOG = [
     {
+        version: "v9.25",
+        fecha: "2026-12-25",
+        tipo: "REDISEÑO DEL FORMULARIO FIJAR PRESUPUESTO MENSUAL",
+        color: "var(--blue)",
+        icon: "fa-table-list",
+        archivos: ["sw.js", "index.html", "css/styles.css", "js/state.js", "js/app.js", "js/charts.js", "js/financeEngine.js", "js/pdfReport.js", "js/statementImporter.js", "js/changelog.js"],
+        descripcion: "Corrección de la regla CSS Grid inválida en 'Fijar Presupuesto Mensual' (#form-save-budget): en escritorio (≥640px) pasa a 4 filas con etiqueta a la izquierda y campo a la derecha (Opción C); en pantallas angostas (<640px) se muestra en grilla 2 columnas × 2 filas. Botón 'Guardar' compacto alineado a la derecha (42px de alto). Reducción de sangría izquierda (45px → 15px) aplicada exclusivamente a los desplegables de este formulario. Sin cambios en el resto de formularios ni en cálculos."
+    },
+    {
         version: "v9.24",
         fecha: "2026-12-25",
         tipo: "AJUSTE DE CAJAS KPI EN RENDIMIENTOS DE INVERSIÓN",

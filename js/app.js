@@ -1,4 +1,4 @@
-import { _supabase, fetchMarketData, TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.24';
+import { _supabase, fetchMarketData, TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.25';
 import { 
     state, 
     CUENTAS_OPERATIVAS, 
@@ -17,7 +17,7 @@ import {
     syncOfflineQueue, 
     fetchDynamicCategories,
     withAssetVersion 
-} from './state.js?v=9.24';
+} from './state.js?v=9.25';
 import { 
     calcularEstadoRAG, 
     executeFinancialAuditEngine, 
@@ -31,7 +31,7 @@ import {
     recommendPaymentSource,
     buildMonthlyPendingPaymentSuggestions,
     evaluateMonthlyReconciliation
-} from './financeEngine.js?v=9.24';
+} from './financeEngine.js?v=9.25';
 import { 
     renderInteractiveChart, 
     renderInteractiveHistoryChart, 
@@ -51,10 +51,10 @@ import {
     toggleInvestmentReturnsScale,
     resetInvestmentReturnsZoom,
     zoomInvestmentReturnsChart
-} from './charts.js?v=9.24';
-import { exportAuditPDF } from './pdfReport.js?v=9.24';
-import { parseVisaStatement } from './statementImporter.js?v=9.24';
-import { renderChangelogTable } from './changelog.js?v=9.24';
+} from './charts.js?v=9.25';
+import { exportAuditPDF } from './pdfReport.js?v=9.25';
+import { parseVisaStatement } from './statementImporter.js?v=9.25';
+import { renderChangelogTable } from './changelog.js?v=9.25';
 
 let parsedStatementItems = [];
 
