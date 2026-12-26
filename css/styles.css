@@ -603,9 +603,16 @@ td:nth-child(3) { white-space: nowrap !important; }
 .alert-item-row.upcoming { border-left-color: var(--blue); }
 .alert-item-row.paid { border-left-color: var(--primary); background: rgba(16, 185, 129, 0.05); opacity: 0.85; }
 
-.broker-card { background-color: var(--bg-input); border: 1px solid var(--border-color); border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 10px; transition: border-color 0.2s ease, transform 0.2s ease; }
+/* PLATAFORMAS DE INVERSIÓN Y GRILLA 2x2 (v9.21) */
+.brokers-cards-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+@media (min-width: 640px) {
+    .brokers-cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.broker-card { background-color: var(--bg-input); border: 1px solid var(--border-color); border-radius: 12px; padding: 18px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; transition: border-color 0.2s ease, transform 0.2s ease; }
 .broker-card:hover { border-color: var(--blue); }
+.broker-header { display: flex; flex-direction: column; gap: 3px; min-height: 36px; }
 .broker-title { font-size: 14px; font-weight: 700; color: var(--blue); text-transform: uppercase; letter-spacing: 0.5px; }
+.broker-subtitle { font-size: 11px; font-weight: 600; color: var(--text-muted); letter-spacing: 0.2px; }
 
 #toast-container { position: fixed; bottom: 85px; left: 50%; transform: translateX(-50%); z-index: 999999; display: flex; flex-direction: column; gap: 10px; pointer-events: none; width: 90%; max-width: 400px; }
 .toast { background-color: var(--primary); color: #fff; padding: 12px 20px; border-radius: 10px; font-size: 13px; font-weight: 600; box-shadow: 0 10px 25px rgba(0,0,0,0.5); display: flex; align-items: center; gap: 10px; animation: slideUp 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
@@ -1297,6 +1304,13 @@ td:nth-child(3) { white-space: nowrap !important; }
 .recon-cur-badge.is-usd {
     color: var(--primary);
     border-color: rgba(16, 185, 129, 0.35);
+}
+.recon-acc-subtitle {
+    display: block;
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--text-muted);
+    margin-top: 2px;
 }
 .history-load-more-bar {
     display: flex;
