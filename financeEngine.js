@@ -1,5 +1,5 @@
-import { state, CUENTAS_OPERATIVAS, CUENTAS_COMITENTES, CUENTAS_TARJETAS, resolveCategoryNature, getLocalDateString } from './state.js?v=9.21';
-import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.21';
+import { state, CUENTAS_OPERATIVAS, CUENTAS_COMITENTES, CUENTAS_TARJETAS, resolveCategoryNature, formatUSD, getLocalDateString } from './state.js?v=9.23';
+import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.23';
 
 /**
  * Generador estándar de UUID v4 compatible al 100% con el tipo de datos UUID de PostgreSQL.
@@ -102,6 +102,128 @@ export function buildDailyBudgetFlowData(activePeriod, transactions = [], budget
         cumulativeSpend,
         remainingBudget,
         idealPace
+    };
+}
+
+/**
+ * Construye la serie mensual de rendimientos en ARS (barras apiladas por plataforma)
+ * únicamente para las 4 plataformas configuradas en investmentAccounts (con mapeo heredado 'Balanz Capital' -> 'Balanz').
+ * Convierte USD a ARS respetando el tipo_cambio histórico guardado en cada registro.
+ */
+export function buildMonthlyInvestmentReturnsData({
+    activePeriod = '',
+    monthsCount = 6,
+    transactions = [],
+    investmentAccounts = CUENTAS_COMITENTES
+} = {}) {
+    const periodStr = (activePeriod && activePeriod.length >= 7)
+        ? activePeriod.substring(0, 7)
+        : getLocalDateString().substring(0, 7);
+    const n = Math.max(1, parseInt(monthsCount, 10) || 6);
+    const [actY, actM] = periodStr.split('-').map(Number);
+
+    // No incluir meses futuros vacíos (consistente con Gráfico Histórico por Categoría)
+    const today = new Date();
+    const currY = today.getFullYear();
+    const currM = today.getMonth() + 1;
+    let limitM = actM;
+    let limitY = actY;
+    if (actY > currY || (actY === currY && actM > currM)) {
+        limitM = currM;
+        limitY = currY;
+    }
+
+    const mesesAbrev = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+    const timeline = [];
+    const periodIndexMap = {};
+    for (let i = n - 1; i >= 0; i--) {
+        let curM = limitM - i;
+        let curY = limitY;
+        while (curM <= 0) {
+            curM += 12;
+            curY -= 1;
+        }
+        const pStr = `${curY}-${String(curM).padStart(2, '0')}`;
+        const lbl = `${mesesAbrev[curM - 1]} ${String(curY).substring(2)}`;
+        periodIndexMap[pStr] = timeline.length;
+        timeline.push({ periodo: pStr, label: lbl });
+    }
+
+    const accounts = [...new Set(investmentAccounts || [])];
+    const hasBalanz = accounts.includes('Balanz');
+    const seriesByAccount = {};
+    accounts.forEach(acc => {
+        seriesByAccount[acc] = new Array(n).fill(0);
+    });
+
+    (transactions || []).forEach(t => {
+        if (!t || !t.fecha || t.categoria !== 'Rendimiento Inversiones') return;
+        if (t.tipo !== 'ingreso' && t.tipo !== 'gasto') return;
+        const p = t.fecha.substring(0, 7);
+        const idx = periodIndexMap[p];
+        if (idx === undefined) return;
+
+        let accName = t.cuenta;
+        if (hasBalanz && accName === 'Balanz Capital') {
+            accName = 'Balanz';
+        }
+        if (seriesByAccount[accName] === undefined) return;
+
+        const arsVal = convertTransactionToARS(t);
+        const signed = (t.tipo === 'gasto') ? -arsVal : arsVal;
+        seriesByAccount[accName][idx] += signed;
+    });
+
+    accounts.forEach(acc => {
+        seriesByAccount[acc] = seriesByAccount[acc].map(v => Number(v.toFixed(2)));
+    });
+
+    const monthlyTotals = timeline.map((_, idx) => {
+        const s = accounts.reduce((accSum, acc) => accSum + (seriesByAccount[acc][idx] || 0), 0);
+        return Number(s.toFixed(2));
+    });
+
+    let hasNegative = false;
+    let hasZeroOrNegativeSegment = false;
+    let hasAnyNonZero = false;
+    accounts.forEach(acc => {
+        seriesByAccount[acc].forEach(v => {
+            if (v < -0.005) hasNegative = true;
+            if (v <= 0.005) hasZeroOrNegativeSegment = true;
+            if (Math.abs(v) >= 0.01) hasAnyNonZero = true;
+        });
+    });
+
+    const totalAccumulated = Number(monthlyTotals.reduce((a, b) => a + b, 0).toFixed(2));
+    const monthlyAverage = Number((totalAccumulated / n).toFixed(2));
+
+    let bestMonth = { label: '', value: 0 };
+    if (hasAnyNonZero || monthlyTotals.some(v => Math.abs(v) >= 0.01)) {
+        let bestIdx = 0;
+        for (let i = 1; i < monthlyTotals.length; i++) {
+            if (monthlyTotals[i] > monthlyTotals[bestIdx]) {
+                bestIdx = i;
+            }
+        }
+        bestMonth = {
+            label: timeline[bestIdx].label,
+            value: monthlyTotals[bestIdx]
+        };
+    }
+
+    return {
+        monthsCount: n,
+        labels: timeline.map(t => t.label),
+        periodos: timeline.map(t => t.periodo),
+        accounts,
+        seriesByAccount,
+        monthlyTotals,
+        totalAccumulated,
+        monthlyAverage,
+        bestMonth,
+        hasNegative,
+        hasZeroOrNegativeSegment,
+        hasAnyNonZero
     };
 }
 
@@ -890,7 +1012,7 @@ export function executeFinancialAuditEngine() {
             auditFindings.score -= 10;
         }
         if (sUSD < 0) {
-            auditFindings.cuentasEnRojo.push(`${acc} (u$d ${sUSD.toLocaleString('es-AR')})`);
+            auditFindings.cuentasEnRojo.push(`${acc} (${formatUSD(sUSD)})`);
             auditFindings.score -= 10;
         }
     });
@@ -904,7 +1026,7 @@ export function executeFinancialAuditEngine() {
             let detalle = [];
             if (dARS > 0 && dUSD > 0) {
                 detalle.push(`$${Math.round(dARS).toLocaleString('es-AR')}`);
-                detalle.push(`u$d ${dUSD.toFixed(2)}`);
+                detalle.push(formatUSD(dUSD));
             } else {
                 detalle.push(`$${Math.round(netEquivARS).toLocaleString('es-AR')} equiv.`);
             }
@@ -993,7 +1115,8 @@ export function buildUnifiedTransactionBatch(params) {
         pureza,
         excluirGasto,
         montoDestino,
-        periodoImputacion
+        periodoImputacion,
+        rendimientoSigno = 'GANANCIA'
     } = params;
 
     // Guardarraíles duros de dominio contable (AUD-03)
@@ -1019,8 +1142,25 @@ export function buildUnifiedTransactionBatch(params) {
         }
     }
 
-    const transferGroupId = (type === 'TRANSFERENCIA' || type === 'CAMBIO_DIVISAS' || (type === 'RENDIMIENTO' && pureza !== 'METRICA')) 
-        ? generateUUID() 
+    if (type === 'RENDIMIENTO') {
+        if (CUENTAS_TARJETAS.includes(origen)) {
+            throw new Error("No podés registrar un rendimiento de inversión en una tarjeta de crédito.");
+        }
+        if (pureza === 'EXTRACCION') {
+            if (rendimientoSigno === 'PERDIDA') {
+                throw new Error("No se puede extraer una pérdida a otra cuenta. Elegí 'Mantener / Reinvertir en la misma cuenta'.");
+            }
+            if (!destino) {
+                throw new Error("Debés seleccionar una cuenta destino para transferir el rendimiento.");
+            }
+            if (origen === destino) {
+                throw new Error("La cuenta origen y destino del rendimiento no pueden ser la misma.");
+            }
+        }
+    }
+
+    const transferGroupId = (type === 'TRANSFERENCIA' || type === 'CAMBIO_DIVISAS' || (type === 'RENDIMIENTO' && pureza === 'EXTRACCION'))
+        ? generateUUID()
         : null;
 
     let batch = [];
@@ -1084,19 +1224,7 @@ export function buildUnifiedTransactionBatch(params) {
             }
         );
     } else if (type === 'RENDIMIENTO') {
-        if (pureza === 'METRICA') {
-            batch.push({
-                tipo: 'ingreso',
-                monto: Math.abs(monto),
-                fecha,
-                categoria: 'Rendimiento Inversiones',
-                cuenta: origen,
-                descripcion: concepto,
-                presupuestado: 'NO',
-                moneda,
-                tipo_cambio: (moneda === 'USD') ? TIPO_CAMBIO_PRESUPUESTO : 1
-            });
-        } else {
+        if (pureza === 'EXTRACCION') {
             batch.push(
                 {
                     tipo: 'ingreso',
@@ -1104,7 +1232,7 @@ export function buildUnifiedTransactionBatch(params) {
                     fecha,
                     categoria: 'Rendimiento Inversiones',
                     cuenta: origen,
-                    descripcion: 'Interés neto líquido',
+                    descripcion: concepto || 'Interés neto líquido',
                     presupuestado: 'NO',
                     moneda,
                     tipo_cambio: (moneda === 'USD') ? TIPO_CAMBIO_PRESUPUESTO : 1
@@ -1134,6 +1262,18 @@ export function buildUnifiedTransactionBatch(params) {
                     transfer_group_id: transferGroupId
                 }
             );
+        } else {
+            batch.push({
+                tipo: (rendimientoSigno === 'PERDIDA') ? 'gasto' : 'ingreso',
+                monto: Math.abs(monto),
+                fecha,
+                categoria: 'Rendimiento Inversiones',
+                cuenta: origen,
+                descripcion: concepto,
+                presupuestado: 'NO',
+                moneda,
+                tipo_cambio: (moneda === 'USD') ? TIPO_CAMBIO_PRESUPUESTO : 1
+            });
         }
     } else if (type === 'CAMBIO_DIVISAS') {
         const monedaDestino = (moneda === 'ARS') ? 'USD' : 'ARS';

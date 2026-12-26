@@ -1,6 +1,6 @@
-import { state, CUENTAS_COMITENTES, CUENTAS_COMITENTES_META, resolveCategoryNature, escapeHTML, getLocalDateString } from './state.js?v=9.21';
-import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.21';
-import { convertTransactionToARS, isComputableBudgetExpense, buildDailyBudgetFlowData } from './financeEngine.js?v=9.21';
+import { state, CUENTAS_COMITENTES, CUENTAS_COMITENTES_META, resolveCategoryNature, escapeHTML, formatUSD, formatInvestmentReturnParts, getLocalDateString } from './state.js?v=9.23';
+import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.23';
+import { convertTransactionToARS, isComputableBudgetExpense, buildDailyBudgetFlowData, buildMonthlyInvestmentReturnsData } from './financeEngine.js?v=9.23';
 
 const performanceCharts = {
     FIJO: null,
@@ -16,11 +16,21 @@ let historyChart = null;
 let categoryHistoryChartInstance = null;
 let dailyBudgetFlowChart = null;
 let dailyBudgetFlowScaleMode = 'linear';
+let investmentReturnsChart = null;
+let investmentReturnsScaleMode = 'linear';
+let investmentReturnsHasNeg = false;
+
+export const INVESTMENT_PLATFORM_COLORS = {
+    'Inviu': { bg: 'rgba(59, 130, 246, 0.85)', border: '#3b82f6' },
+    'Balanz': { bg: 'rgba(16, 185, 129, 0.85)', border: '#10b981' },
+    'Bull Market Brokers': { bg: 'rgba(245, 158, 11, 0.85)', border: '#f59e0b' },
+    'Mercado Pago Dante': { bg: 'rgba(168, 85, 247, 0.85)', border: '#a855f7' }
+};
 
 /**
  * Control de Zoom Desacoplado por Zonas de Eje (Rueda del ratón activa en Eje Y y Eje X)
  */
-function setupDecoupledZoom(canvasId, getChartInstance, getIsLogScale = () => false) {
+function setupDecoupledZoom(canvasId, getChartInstance, getIsLogScale = () => false, getAllowNegativeY = null) {
     const canvas = document.getElementById(canvasId);
     if (!canvas || canvas.dataset.zoomBound === 'true') return;
 
@@ -62,13 +72,24 @@ function setupDecoupledZoom(canvasId, getChartInstance, getIsLogScale = () => fa
         if (zone === 'y') {
             e.preventDefault();
             const factor = e.deltaY > 0 ? 1.15 : 0.85;
-            const pMin = getIsLogScale() ? 500 : 0;
-            let curMax = chart.options.scales.y.max ?? chart.scales.y.max;
-            let newMax = curMax * factor;
-            if (newMax <= pMin + 10000) newMax = pMin + 10000;
+            const isLog = getIsLogScale();
+            const allowNeg = (typeof getAllowNegativeY === 'function') && !isLog && getAllowNegativeY();
+            if (allowNeg) {
+                let curMax = chart.options.scales.y.max ?? chart.scales.y.max;
+                let curMin = chart.options.scales.y.min ?? chart.scales.y.min;
+                let newMax = curMax > 0 ? Math.max(10000, curMax * factor) : curMax;
+                let newMin = curMin < 0 ? Math.min(-10000, curMin * factor) : 0;
+                chart.options.scales.y.min = newMin;
+                chart.options.scales.y.max = newMax;
+            } else {
+                const pMin = isLog ? (typeof getAllowNegativeY === 'function' ? 100 : 500) : 0;
+                let curMax = chart.options.scales.y.max ?? chart.scales.y.max;
+                let newMax = curMax * factor;
+                if (newMax <= pMin + 10000) newMax = pMin + 10000;
 
-            chart.options.scales.y.min = pMin;
-            chart.options.scales.y.max = newMax;
+                chart.options.scales.y.min = pMin;
+                chart.options.scales.y.max = newMax;
+            }
             chart.update('none');
         } else if (zone === 'x') {
             e.preventDefault();
@@ -110,13 +131,24 @@ function setupDecoupledZoom(canvasId, getChartInstance, getIsLogScale = () => fa
             if (dragAxis === 'y') {
                 const delta = currentY - lastY;
                 const factor = delta > 0 ? 1.05 : 0.95;
-                const pMin = getIsLogScale() ? 500 : 0;
-                let curMax = (chart.options.scales.y.max || chart.scales.y.max);
-                let newMax = curMax * factor;
-                if (newMax <= pMin + 100) newMax = pMin + 100;
-                
-                chart.options.scales.y.min = pMin;
-                chart.options.scales.y.max = newMax;
+                const isLog = getIsLogScale();
+                const allowNeg = (typeof getAllowNegativeY === 'function') && !isLog && getAllowNegativeY();
+                if (allowNeg) {
+                    let curMax = (chart.options.scales.y.max ?? chart.scales.y.max);
+                    let curMin = (chart.options.scales.y.min ?? chart.scales.y.min);
+                    let newMax = curMax > 0 ? Math.max(1000, curMax * factor) : curMax;
+                    let newMin = curMin < 0 ? Math.min(-1000, curMin * factor) : 0;
+                    chart.options.scales.y.min = newMin;
+                    chart.options.scales.y.max = newMax;
+                } else {
+                    const pMin = isLog ? (typeof getAllowNegativeY === 'function' ? 100 : 500) : 0;
+                    let curMax = (chart.options.scales.y.max || chart.scales.y.max);
+                    let newMax = curMax * factor;
+                    if (newMax <= pMin + 100) newMax = pMin + 100;
+                    
+                    chart.options.scales.y.min = pMin;
+                    chart.options.scales.y.max = newMax;
+                }
                 chart.update('none');
                 lastY = currentY;
             } else if (dragAxis === 'x') {
@@ -223,7 +255,7 @@ export function renderPortfolioPieChart(balancesARS, balancesUSD = {}) {
     }
 
     const formattedTotalARS = `${totalNetARS < 0 ? '-' : ''}$${Math.round(Math.abs(totalNetARS)).toLocaleString('es-AR')}`;
-    const formattedTotalUSD = `${totalNetUSD < 0 ? '-' : ''}u$d ${Math.abs(totalNetUSD).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const formattedTotalUSD = formatUSD(totalNetUSD);
 
     container.innerHTML = `
         <svg class="liquidity-pie-svg" viewBox="0 0 ${size} ${size}" style="width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible;">
@@ -255,8 +287,8 @@ export function renderPortfolioPieChart(balancesARS, balancesUSD = {}) {
 
     legend.innerHTML = items.map(item => {
         let fontColor = item.value < 0 ? 'var(--danger)' : '#ffffff';
-        const usdBadge = item.valUSD !== 0 
-            ? `<span class="sub-usd-val">(u$d ${item.valUSD.toFixed(2)})</span>` 
+        const usdBadge = Math.abs(item.valUSD) >= 0.005
+            ? `<span class="sub-usd-val">(${formatUSD(item.valUSD)})</span>`
             : '';
 
         return `
@@ -300,6 +332,10 @@ export function renderSavingsPatrimonialTab(balancesARS, balancesUSD, brokerARS,
         const subtitleHTML = subtitle
             ? `<div class="broker-subtitle">${escapeHTML(subtitle)}</div>`
             : '';
+        const rendInfo = formatInvestmentReturnParts(rendARS, rendUSD, TIPO_CAMBIO_PRESUPUESTO);
+        const rendColor = rendInfo.tone === 'positive'
+            ? 'var(--primary)'
+            : (rendInfo.tone === 'negative' ? 'var(--danger)' : 'var(--text-muted)');
 
         area.innerHTML += `
             <div class="broker-card">
@@ -312,10 +348,10 @@ export function renderSavingsPatrimonialTab(balancesARS, balancesUSD, brokerARS,
                 </div>
                 <div style="display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); border-top: 1px solid var(--border-color); padding-top: 8px;">
                     <span>ARS: $${Math.round(saldoARS).toLocaleString('es-AR')}</span>
-                    <span>USD: u$d ${saldoUSD.toFixed(2)}</span>
+                    <span>USD: ${formatUSD(saldoUSD)}</span>
                 </div>
-                <div style="font-size: 11px; color: var(--primary); font-weight: 600;">
-                    Rendimiento Mes: ${rendARS >= 0 ? '+' : '-'}$${Math.round(Math.abs(rendARS)).toLocaleString('es-AR')} ${rendUSD !== 0 ? `(${rendUSD > 0 ? '+' : '-'}u$d ${Math.abs(rendUSD).toFixed(2)})` : ''}
+                <div style="font-size: 11px; color: ${rendColor}; font-weight: 600;">
+                    Rendimiento Mes: ${rendInfo.text}
                 </div>
             </div>
         `;
@@ -1137,5 +1173,262 @@ export function zoomDailyFlowChart(factor) {
         dailyBudgetFlowChart.options.scales.y.min = pMin;
         dailyBudgetFlowChart.options.scales.y.max = newMax;
         dailyBudgetFlowChart.update('none');
+    }
+}
+
+
+/**
+ * GRÁFICO DE INVERSIONES: Rendimientos Mensuales por Plataforma (Barras Apiladas, ARS)
+ */
+export function renderInvestmentReturnsChart(monthsCount) {
+    const canvas = document.getElementById('investment-returns-canvas');
+    if (!canvas) return;
+
+    const n = parseInt(monthsCount, 10) || state.selectedInvestmentHistoryRange || 6;
+    state.selectedInvestmentHistoryRange = n;
+
+    document.querySelectorAll('.btn-inv-range').forEach(btn => {
+        btn.classList.toggle('active', parseInt(btn.getAttribute('data-range'), 10) === n);
+    });
+
+    const selector = document.getElementById('global-month-selector');
+    const activePeriod = selector ? selector.value : getLocalDateString().substring(0, 7);
+
+    const data = buildMonthlyInvestmentReturnsData({
+        activePeriod,
+        monthsCount: n,
+        transactions: state.globalTransData || [],
+        investmentAccounts: CUENTAS_COMITENTES
+    });
+
+    investmentReturnsHasNeg = Boolean(data.hasNegative);
+
+    const fmtSignedARS = (val) => {
+        const num = Number(val) || 0;
+        if (Math.abs(num) < 0.5) return '$0';
+        return `${num > 0 ? '+' : '-'}$${Math.round(Math.abs(num)).toLocaleString('es-AR')}`;
+    };
+    const toneColor = (val) => {
+        const num = Number(val) || 0;
+        if (Math.abs(num) < 0.5) return 'var(--text-muted)';
+        return num > 0 ? 'var(--primary)' : 'var(--danger)';
+    };
+
+    const kpiContainer = document.getElementById('inv-returns-kpis-container');
+    if (kpiContainer) {
+        const bestSub = (data.bestMonth && data.bestMonth.label)
+            ? escapeHTML(data.bestMonth.label)
+            : 'Sin rendimientos';
+
+        kpiContainer.innerHTML = `
+            <div class="micro-kpi-card">
+                <span class="micro-kpi-title">Rendimiento Acumulado (${n}M)</span>
+                <span class="micro-kpi-val" style="color: ${toneColor(data.totalAccumulated)};">${fmtSignedARS(data.totalAccumulated)}</span>
+                <span class="micro-kpi-sub">Suma de las 4 plataformas</span>
+            </div>
+            <div class="micro-kpi-card">
+                <span class="micro-kpi-title">Promedio Mensual</span>
+                <span class="micro-kpi-val" style="color: ${toneColor(data.monthlyAverage)};">${fmtSignedARS(data.monthlyAverage)}</span>
+                <span class="micro-kpi-sub">Sobre ${n} meses</span>
+            </div>
+            <div class="micro-kpi-card">
+                <span class="micro-kpi-title">Mejor Mes</span>
+                <span class="micro-kpi-val" style="color: ${toneColor(data.bestMonth.value)};">${fmtSignedARS(data.bestMonth.value)}</span>
+                <span class="micro-kpi-sub">${bestSub}</span>
+            </div>
+        `;
+    }
+
+    const isLog = (investmentReturnsScaleMode === 'logarithmic');
+    const logNoteEl = document.getElementById('inv-returns-log-note');
+    if (logNoteEl) {
+        logNoteEl.style.display = (isLog && data.hasZeroOrNegativeSegment) ? 'inline-flex' : 'none';
+    }
+
+    if (investmentReturnsChart) {
+        investmentReturnsChart.destroy();
+        investmentReturnsChart = null;
+    }
+
+    const fallbackColors = [
+        { bg: 'rgba(59, 130, 246, 0.85)', border: '#3b82f6' },
+        { bg: 'rgba(16, 185, 129, 0.85)', border: '#10b981' },
+        { bg: 'rgba(245, 158, 11, 0.85)', border: '#f59e0b' },
+        { bg: 'rgba(168, 85, 247, 0.85)', border: '#a855f7' }
+    ];
+
+    const datasets = data.accounts.map((acc, idx) => {
+        const pal = INVESTMENT_PLATFORM_COLORS[acc] || fallbackColors[idx % fallbackColors.length];
+        const realVals = data.seriesByAccount[acc] || [];
+        const plotVals = isLog
+            ? realVals.map(v => (v > 0.005 ? Math.max(100, v) : null))
+            : realVals;
+
+        return {
+            label: acc,
+            data: plotVals,
+            realVals,
+            backgroundColor: pal.bg,
+            borderColor: pal.border,
+            borderWidth: 1,
+            borderRadius: 4,
+            barPercentage: 0.72,
+            categoryPercentage: 0.75,
+            maxBarThickness: 54
+        };
+    });
+
+    const ctx = canvas.getContext('2d');
+    investmentReturnsChart = new window.Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: data.labels,
+            datasets
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: { duration: 300 },
+            interaction: {
+                mode: 'index',
+                intersect: false
+            },
+            scales: {
+                x: {
+                    stacked: true,
+                    ticks: {
+                        color: '#9ca3af',
+                        font: { size: 10, weight: '600' }
+                    },
+                    grid: { color: 'rgba(37, 37, 56, 0.6)' }
+                },
+                y: {
+                    stacked: true,
+                    type: investmentReturnsScaleMode,
+                    ...(isLog ? { min: 100 } : (!data.hasNegative ? { min: 0 } : {})),
+                    ticks: {
+                        color: '#9ca3af',
+                        font: { size: 10 },
+                        callback: function(val) {
+                            return '$' + Number(val).toLocaleString('es-AR');
+                        }
+                    },
+                    grid: { color: 'rgba(37, 37, 56, 0.6)' }
+                }
+            },
+            plugins: {
+                legend: {
+                    labels: {
+                        color: '#f3f4f6',
+                        font: { family: 'Inter', weight: '600', size: 11 },
+                        usePointStyle: true,
+                        boxWidth: 8
+                    }
+                },
+                tooltip: {
+                    backgroundColor: 'rgba(20, 20, 31, 0.95)',
+                    titleColor: '#fff',
+                    bodyColor: '#e5e7eb',
+                    borderColor: '#252538',
+                    borderWidth: 1,
+                    padding: 12,
+                    titleFont: { size: 13, weight: '700' },
+                    bodyFont: { size: 12 },
+                    callbacks: {
+                        label: function(context) {
+                            const ds = context.dataset;
+                            const val = (ds.realVals && ds.realVals[context.dataIndex] !== undefined)
+                                ? ds.realVals[context.dataIndex]
+                                : (context.parsed.y || 0);
+                            return ` ${ds.label}: ${fmtSignedARS(val)}`;
+                        },
+                        afterBody: function(items) {
+                            if (!items || !items.length) return '';
+                            const idx = items[0].dataIndex;
+                            const total = data.monthlyTotals[idx] ?? 0;
+                            const lines = [` Total Mes: ${fmtSignedARS(total)}`];
+                            if (isLog) {
+                                const omitted = data.accounts.filter(acc => (data.seriesByAccount[acc][idx] || 0) <= 0.005);
+                                if (omitted.length > 0) {
+                                    const negList = data.accounts
+                                        .filter(acc => (data.seriesByAccount[acc][idx] || 0) < -0.005)
+                                        .map(acc => `${acc}: ${fmtSignedARS(data.seriesByAccount[acc][idx])}`);
+                                    if (negList.length > 0) {
+                                        lines.push(` Omitidos en log: ${negList.join(', ')}`);
+                                    }
+                                }
+                            }
+                            return lines;
+                        }
+                    }
+                },
+                zoom: {
+                    pan: { enabled: true, mode: 'x', threshold: 5 },
+                    zoom: { wheel: { enabled: false }, pinch: { enabled: true }, mode: 'x' },
+                    limits: { y: { min: isLog ? 100 : undefined } }
+                }
+            }
+        }
+    });
+
+    setupDecoupledZoom(
+        'investment-returns-canvas',
+        () => investmentReturnsChart,
+        () => investmentReturnsScaleMode === 'logarithmic',
+        () => investmentReturnsHasNeg
+    );
+}
+
+export function toggleInvestmentReturnsScale() {
+    investmentReturnsScaleMode = (investmentReturnsScaleMode === 'linear') ? 'logarithmic' : 'linear';
+    const lbl = document.getElementById('lbl-scale-mode-inv-returns');
+    if (lbl) {
+        lbl.innerText = (investmentReturnsScaleMode === 'linear') ? 'Lineal' : 'Logarítmica';
+        lbl.style.color = (investmentReturnsScaleMode === 'linear') ? 'var(--blue)' : 'var(--warning)';
+    }
+    renderInvestmentReturnsChart(state.selectedInvestmentHistoryRange);
+}
+
+export function resetInvestmentReturnsZoom() {
+    if (investmentReturnsChart) {
+        delete investmentReturnsChart.options.scales.x.min;
+        delete investmentReturnsChart.options.scales.x.max;
+        delete investmentReturnsChart.options.scales.y.max;
+        if (investmentReturnsScaleMode === 'logarithmic') {
+            investmentReturnsChart.options.scales.y.min = 100;
+        } else if (!investmentReturnsHasNeg) {
+            investmentReturnsChart.options.scales.y.min = 0;
+        } else {
+            delete investmentReturnsChart.options.scales.y.min;
+        }
+        investmentReturnsChart.resetZoom();
+        investmentReturnsChart.update();
+    }
+}
+
+export function zoomInvestmentReturnsChart(factor) {
+    if (investmentReturnsChart) {
+        if (investmentReturnsScaleMode === 'logarithmic') {
+            const pMin = 100;
+            let curMax = investmentReturnsChart.options.scales.y.max ?? investmentReturnsChart.scales.y.max;
+            let newMax = curMax * factor;
+            if (newMax <= pMin + 1000) newMax = pMin + 1000;
+            investmentReturnsChart.options.scales.y.min = pMin;
+            investmentReturnsChart.options.scales.y.max = newMax;
+        } else if (investmentReturnsHasNeg) {
+            let curMax = investmentReturnsChart.options.scales.y.max ?? investmentReturnsChart.scales.y.max;
+            let curMin = investmentReturnsChart.options.scales.y.min ?? investmentReturnsChart.scales.y.min;
+            let newMax = curMax > 0 ? Math.max(10000, curMax * factor) : curMax;
+            let newMin = curMin < 0 ? Math.min(-10000, curMin * factor) : 0;
+            investmentReturnsChart.options.scales.y.min = newMin;
+            investmentReturnsChart.options.scales.y.max = newMax;
+        } else {
+            let curMax = investmentReturnsChart.options.scales.y.max ?? investmentReturnsChart.scales.y.max;
+            let newMax = curMax * factor;
+            if (newMax <= 10000) newMax = 10000;
+            investmentReturnsChart.options.scales.y.min = 0;
+            investmentReturnsChart.options.scales.y.max = newMax;
+        }
+        investmentReturnsChart.update('none');
     }
 }

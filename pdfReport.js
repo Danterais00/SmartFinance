@@ -1,6 +1,6 @@
-import { state, CUENTAS_OPERATIVAS, CUENTAS_COMITENTES, CUENTAS_COMITENTES_META, CUENTAS_TARJETAS, NATURALEZA_META, resolveCategoryNature, getLocalDateString } from './state.js?v=9.21';
-import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.21';
-import { convertTransactionToARS, isComputableBudgetExpense, sortCategoriesByNature, sortExcessCategoriesByAmount, buildDailyBudgetFlowData } from './financeEngine.js?v=9.21';
+import { state, CUENTAS_OPERATIVAS, CUENTAS_COMITENTES, CUENTAS_COMITENTES_META, CUENTAS_TARJETAS, NATURALEZA_META, resolveCategoryNature, formatUSD, formatInvestmentReturnParts, getLocalDateString } from './state.js?v=9.23';
+import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.23';
+import { convertTransactionToARS, isComputableBudgetExpense, sortCategoriesByNature, sortExcessCategoriesByAmount, buildDailyBudgetFlowData, buildMonthlyInvestmentReturnsData } from './financeEngine.js?v=9.23';
 
 /**
  * Renderiza un gráfico de Chart.js fuera de pantalla y devuelve su imagen PNG
@@ -192,6 +192,7 @@ export async function exportAuditPDF(auditResult) {
         let sumPlatEquivARS = 0;
         let sumPlatRendARS = 0;
         let sumPlatRendUSD = 0;
+        const platformRendTones = [];
 
         const platformsBody = CUENTAS_COMITENTES.map(b => {
             let saldoARS = state.currentAccountBalancesARS[b] || 0;
@@ -215,24 +216,26 @@ export async function exportAuditPDF(auditResult) {
 
             const sub = CUENTAS_COMITENTES_META[b]?.subtitle;
             const displayLabel = sub ? `${b} (${sub})` : b;
-            const rendStr = `${rendARS >= 0 ? '+' : '-'}$${Math.round(Math.abs(rendARS)).toLocaleString('es-AR')}${rendUSD !== 0 ? ` (${rendUSD > 0 ? '+' : '-'}u$d ${Math.abs(rendUSD).toFixed(2)})` : ''}`;
+            const rendInfo = formatInvestmentReturnParts(rendARS, rendUSD, TIPO_CAMBIO_PRESUPUESTO);
+            platformRendTones.push(rendInfo.tone);
 
             return [
                 displayLabel,
                 `${saldoARS < 0 ? '-' : ''}$${Math.round(Math.abs(saldoARS)).toLocaleString('es-AR')}`,
-                `${saldoUSD < 0 ? '-' : ''}u$d ${Math.abs(saldoUSD).toFixed(2)}`,
+                formatUSD(saldoUSD),
                 `${totalEquivARS < 0 ? '-' : ''}$${Math.round(Math.abs(totalEquivARS)).toLocaleString('es-AR')}`,
-                rendStr
+                rendInfo.text
             ];
         });
 
-        const totalRendStr = `${sumPlatRendARS >= 0 ? '+' : '-'}$${Math.round(Math.abs(sumPlatRendARS)).toLocaleString('es-AR')}${sumPlatRendUSD !== 0 ? ` (${sumPlatRendUSD > 0 ? '+' : '-'}u$d ${Math.abs(sumPlatRendUSD).toFixed(2)})` : ''}`;
+        const totalRendInfo = formatInvestmentReturnParts(sumPlatRendARS, sumPlatRendUSD, TIPO_CAMBIO_PRESUPUESTO);
+        platformRendTones.push(totalRendInfo.tone);
         platformsBody.push([
             'Total Plataformas (sin duplicar Patrimonio)',
             `${sumPlatARS < 0 ? '-' : ''}$${Math.round(Math.abs(sumPlatARS)).toLocaleString('es-AR')}`,
-            `${sumPlatUSD < 0 ? '-' : ''}u$d ${Math.abs(sumPlatUSD).toFixed(2)}`,
+            formatUSD(sumPlatUSD),
             `${sumPlatEquivARS < 0 ? '-' : ''}$${Math.round(Math.abs(sumPlatEquivARS)).toLocaleString('es-AR')}`,
-            totalRendStr
+            totalRendInfo.text
         ]);
 
         doc.autoTable({
@@ -258,9 +261,9 @@ export async function exportAuditPDF(auditResult) {
                         data.cell.styles.fontStyle = 'bold';
                     }
                     if (data.column.index === 4) {
-                        const txt = String(data.cell.raw || '');
-                        if (txt === '+$0' || txt === '-$0') data.cell.styles.textColor = [107, 114, 128];
-                        else if (txt.startsWith('-$')) data.cell.styles.textColor = [239, 68, 68];
+                        const tone = platformRendTones[data.row.index] || 'neutral';
+                        if (tone === 'neutral') data.cell.styles.textColor = [107, 114, 128];
+                        else if (tone === 'negative') data.cell.styles.textColor = [239, 68, 68];
                         else data.cell.styles.textColor = [16, 185, 129];
                     }
                 }
@@ -272,6 +275,94 @@ export async function exportAuditPDF(auditResult) {
         doc.setFontSize(7.5);
         doc.setTextColor(107, 114, 128);
         doc.text("Nota: Mercado Pago Dante comparte saldo con Liquidez Operativa y se contabiliza una sola vez en el Patrimonio Neto.", 14, y);
+
+        const invRange = parseInt(state.selectedInvestmentHistoryRange, 10) || 6;
+        const invReturns = buildMonthlyInvestmentReturnsData({
+            activePeriod,
+            monthsCount: invRange,
+            transactions: state.globalTransData || [],
+            investmentAccounts: CUENTAS_COMITENTES
+        });
+        if (invReturns && invReturns.labels.length > 0) {
+            y += 7;
+            if (y > 205) {
+                doc.addPage();
+                y = 20;
+            }
+            const pdfInvColors = {
+                'Inviu': { bg: 'rgba(59, 130, 246, 0.85)', border: '#3b82f6' },
+                'Balanz': { bg: 'rgba(16, 185, 129, 0.85)', border: '#10b981' },
+                'Bull Market Brokers': { bg: 'rgba(245, 158, 11, 0.85)', border: '#f59e0b' },
+                'Mercado Pago Dante': { bg: 'rgba(168, 85, 247, 0.85)', border: '#a855f7' }
+            };
+            const invFallback = [
+                { bg: 'rgba(59, 130, 246, 0.85)', border: '#3b82f6' },
+                { bg: 'rgba(16, 185, 129, 0.85)', border: '#10b981' },
+                { bg: 'rgba(245, 158, 11, 0.85)', border: '#f59e0b' },
+                { bg: 'rgba(168, 85, 247, 0.85)', border: '#a855f7' }
+            ];
+            const chartInvCfg = {
+                type: 'bar',
+                data: {
+                    labels: invReturns.labels,
+                    datasets: invReturns.accounts.map((acc, idx) => {
+                        const pal = pdfInvColors[acc] || invFallback[idx % invFallback.length];
+                        return {
+                            label: acc,
+                            data: invReturns.seriesByAccount[acc] || [],
+                            backgroundColor: pal.bg,
+                            borderColor: pal.border,
+                            borderWidth: 1,
+                            borderRadius: 4,
+                            barPercentage: 0.72,
+                            categoryPercentage: 0.75,
+                            maxBarThickness: 54
+                        };
+                    })
+                },
+                options: {
+                    scales: {
+                        x: {
+                            stacked: true,
+                            ticks: { color: '#9ca3af', font: { size: 10, weight: '600' } },
+                            grid: { color: '#252538' }
+                        },
+                        y: {
+                            stacked: true,
+                            ...(!invReturns.hasNegative ? { min: 0 } : {}),
+                            ticks: {
+                                color: '#9ca3af',
+                                font: { size: 10 },
+                                callback: function(val) {
+                                    return '$' + Number(val).toLocaleString('es-AR');
+                                }
+                            },
+                            grid: { color: '#252538' }
+                        }
+                    },
+                    plugins: {
+                        legend: { labels: { color: '#ffffff', font: { size: 11 } } }
+                    }
+                }
+            };
+            const imgInv = await captureOffscreenChart(chartInvCfg, 960, 340);
+            if (imgInv) {
+                const fmtInvKpi = (v) => (Math.abs(v) < 0.5 ? '$0' : `${v > 0 ? '+' : '-'}$${Math.round(Math.abs(v)).toLocaleString('es-AR')}`);
+                const bestTxt = invReturns.bestMonth?.label
+                    ? `${invReturns.bestMonth.label} (${fmtInvKpi(invReturns.bestMonth.value)})`
+                    : 'Sin rendimientos';
+                doc.setFontSize(9.5);
+                doc.setFont('helvetica', 'bold');
+                doc.setTextColor(75, 85, 99);
+                doc.text(`Rendimientos Mensuales por Plataforma — Últimos ${invRange}M (ARS)`, 14, y);
+                doc.setFont('helvetica', 'normal');
+                doc.setFontSize(7.8);
+                doc.setTextColor(107, 114, 128);
+                doc.text(`Acumulado: ${fmtInvKpi(invReturns.totalAccumulated)}  |  Promedio Mensual: ${fmtInvKpi(invReturns.monthlyAverage)}  |  Mejor Mes: ${bestTxt}`, 14, y + 4);
+                doc.addImage(imgInv, 'PNG', 14, y + 6.5, 182, 64);
+                y += 73;
+            }
+        }
 
         // ==========================================
         // 2. DESEMPEÑO PRESUPUESTARIO POR CATEGORÍA (RAG)
@@ -907,9 +998,9 @@ export async function exportAuditPDF(auditResult) {
                 y += 5;
 
                 const fmtCur = (val, cur) => {
-                    const sym = cur === 'USD' ? 'u$d ' : '$';
                     const num = Number(val || 0);
-                    return `${num < 0 ? '-' : ''}${sym}${Math.abs(num).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+                    if (cur === 'USD') return formatUSD(num);
+                    return `${num < 0 ? '-' : ''}$${Math.abs(num).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
                 };
 
                 const opChecked = (reconSum.operationalRows || []).filter(r => r.hasReal);
