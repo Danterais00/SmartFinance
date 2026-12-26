@@ -1329,3 +1329,60 @@ td:nth-child(3) { white-space: nowrap !important; }
     gap: 10px;
     padding: 8px 4px;
 }
+
+/* FORMULARIO FIJAR PRESUPUESTO MENSUAL (v9.25) */
+.budget-form-layout {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 12px;
+    align-items: end;
+}
+.budget-form-layout .budget-form-field {
+    margin: 0;
+    min-width: 0;
+}
+.budget-form-layout .budget-form-field label {
+    margin-bottom: 5px;
+    line-height: 1.2;
+}
+#form-save-budget input,
+#form-save-budget select {
+    height: 42px;
+    padding-top: 0;
+    padding-bottom: 0;
+}
+#form-save-budget input {
+    padding-left: 10px;
+    padding-right: 10px;
+}
+#form-save-budget select {
+    padding-left: 15px;
+    padding-right: 36px;
+}
+.budget-form-layout .budget-form-submit {
+    grid-column: 1 / -1;
+    justify-self: end;
+    height: 42px;
+    padding: 0 20px !important;
+    margin-top: 2px;
+}
+@media (min-width: 640px) {
+    .budget-form-layout {
+        grid-template-columns: 1fr;
+        gap: 10px;
+    }
+    .budget-form-layout .budget-form-field {
+        display: grid;
+        grid-template-columns: 190px minmax(0, 1fr);
+        align-items: center;
+        gap: 12px;
+    }
+    .budget-form-layout .budget-form-field label {
+        margin-bottom: 0;
+        white-space: nowrap;
+    }
+    #form-save-budget input {
+        padding-left: 15px;
+        padding-right: 15px;
+    }
+}
