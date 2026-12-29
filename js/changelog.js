@@ -5,6 +5,15 @@
 
 export const APP_CHANGELOG = [
     {
+        version: "v9.26",
+        fecha: "2026-12-28",
+        tipo: "REORDENAMIENTO DE MENÚ, BOTONES, VERSIÓN Y KPIS DE INICIO",
+        color: "var(--blue)",
+        icon: "fa-sliders",
+        archivos: ["sw.js", "index.html", "css/styles.css", "js/app.js", "js/state.js", "js/charts.js", "js/financeEngine.js", "js/pdfReport.js", "js/statementImporter.js", "js/changelog.js"],
+        descripcion: "1) Reordenamiento del menú lateral de escritorio (≥850px) de arriba hacia abajo: Inicio, Cargar, Reportes, Inversión y Ajustes mediante CSS order (manteniendo centrado el botón circular '+' en móvil); 2) Reordenamiento de los botones de operación en Cargar: Ingreso, Gasto (activo por defecto), Pase / Tarjeta, Divisas y Rendimiento; 3) Visualización de la versión vigente (V9.26, sincronizada con APP_VERSION) debajo de 'MODULAR ARCHITECTURE' en el encabezado superior, ajustando la altura de #view-inicio en escritorio; 4) Aumento adaptable del tamaño de los números principales en las 5 tarjetas KPI de Inicio (clamp(15.5px, 14.5cqi, 24px), line-height 1.08) sin modificar dimensiones de cajas ni el resto de textos."
+    },
+    {
         version: "v9.25",
         fecha: "2026-12-25",
         tipo: "REDISEÑO DEL FORMULARIO FIJAR PRESUPUESTO MENSUAL",

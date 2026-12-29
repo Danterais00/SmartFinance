@@ -1,4 +1,4 @@
-import { _supabase, fetchMarketData, TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.25';
+import { _supabase, fetchMarketData, TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.26';
 import { 
     state, 
     CUENTAS_OPERATIVAS, 
@@ -16,8 +16,9 @@ import {
     saveOfflineQueue, 
     syncOfflineQueue, 
     fetchDynamicCategories,
+    APP_VERSION,
     withAssetVersion 
-} from './state.js?v=9.25';
+} from './state.js?v=9.26';
 import { 
     calcularEstadoRAG, 
     executeFinancialAuditEngine, 
@@ -31,7 +32,7 @@ import {
     recommendPaymentSource,
     buildMonthlyPendingPaymentSuggestions,
     evaluateMonthlyReconciliation
-} from './financeEngine.js?v=9.25';
+} from './financeEngine.js?v=9.26';
 import { 
     renderInteractiveChart, 
     renderInteractiveHistoryChart, 
@@ -51,10 +52,10 @@ import {
     toggleInvestmentReturnsScale,
     resetInvestmentReturnsZoom,
     zoomInvestmentReturnsChart
-} from './charts.js?v=9.25';
-import { exportAuditPDF } from './pdfReport.js?v=9.25';
-import { parseVisaStatement } from './statementImporter.js?v=9.25';
-import { renderChangelogTable } from './changelog.js?v=9.25';
+} from './charts.js?v=9.26';
+import { exportAuditPDF } from './pdfReport.js?v=9.26';
+import { parseVisaStatement } from './statementImporter.js?v=9.26';
+import { renderChangelogTable } from './changelog.js?v=9.26';
 
 let parsedStatementItems = [];
 
@@ -2244,6 +2245,8 @@ function processStatementFile(file) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+    const headerVerEl = document.getElementById('header-app-version');
+    if (headerVerEl) headerVerEl.textContent = `V${APP_VERSION}`;
     if ('serviceWorker' in navigator) navigator.serviceWorker.register(withAssetVersion('./sw.js')).then((reg) => reg.update());
     initMonthSelector(); fetchMarketData();
     setInterval(() => {
