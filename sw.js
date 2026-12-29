@@ -1,22 +1,22 @@
 /**
- * SmartFinance PWA - Service Worker v9.26
+ * SmartFinance PWA - Service Worker v9.27
  * Estrategia: Cache-First para App Shell / Network-Only para APIs y Supabase
  */
 
-const CACHE_NAME = 'smartfinance-cache-v9.26';
+const CACHE_NAME = 'smartfinance-cache-v9.27';
 
 const STATIC_ASSETS = [
     './',
     './index.html',
-    './css/styles.css?v=9.26',
-    './js/app.js?v=9.26',
-    './js/state.js?v=9.26',
-    './js/financeEngine.js?v=9.26',
-    './js/charts.js?v=9.26',
-    './js/statementImporter.js?v=9.26',
-    './js/pdfReport.js?v=9.26',
-    './js/changelog.js?v=9.26',
-    './js/supabaseClient.js?v=9.26',
+    './css/styles.css?v=9.27',
+    './js/app.js?v=9.27',
+    './js/state.js?v=9.27',
+    './js/financeEngine.js?v=9.27',
+    './js/charts.js?v=9.27',
+    './js/statementImporter.js?v=9.27',
+    './js/pdfReport.js?v=9.27',
+    './js/changelog.js?v=9.27',
+    './js/supabaseClient.js?v=9.27',
     './manifest.json',
     'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
     'https://cdn.jsdelivr.net/npm/chart.js',
