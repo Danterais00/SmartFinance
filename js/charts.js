@@ -1,6 +1,6 @@
-import { state, CUENTAS_COMITENTES, CUENTAS_COMITENTES_META, resolveCategoryNature, escapeHTML, formatUSD, formatInvestmentReturnParts, getLocalDateString } from './state.js?v=9.26';
-import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.26';
-import { convertTransactionToARS, isComputableBudgetExpense, buildDailyBudgetFlowData, buildMonthlyInvestmentReturnsData } from './financeEngine.js?v=9.26';
+import { state, CUENTAS_COMITENTES, CUENTAS_COMITENTES_META, resolveCategoryNature, escapeHTML, formatUSD, formatInvestmentReturnParts, getLocalDateString } from './state.js?v=9.27';
+import { TIPO_CAMBIO_PRESUPUESTO } from './supabaseClient.js?v=9.27';
+import { convertTransactionToARS, isComputableBudgetExpense, buildDailyBudgetFlowData, buildMonthlyInvestmentReturnsData } from './financeEngine.js?v=9.27';
 
 const performanceCharts = {
     FIJO: null,
@@ -343,14 +343,14 @@ export function renderSavingsPatrimonialTab(balancesARS, balancesUSD, brokerARS,
                     <div class="broker-title"><i class="fa-solid fa-vault"></i> ${escapeHTML(b)}</div>
                     ${subtitleHTML}
                 </div>
-                <div style="font-size: 19px; font-weight: 700; font-family: 'Urbanist'; color: #fff;">
+                <div class="broker-balance">
                     $${Math.round(totalEquivARS).toLocaleString('es-AR')}
                 </div>
-                <div style="display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); border-top: 1px solid var(--border-color); padding-top: 8px;">
+                <div class="broker-split-row">
                     <span>ARS: $${Math.round(saldoARS).toLocaleString('es-AR')}</span>
                     <span>USD: ${formatUSD(saldoUSD)}</span>
                 </div>
-                <div style="font-size: 11px; color: ${rendColor}; font-weight: 600;">
+                <div class="broker-return-row" style="color: ${rendColor};">
                     Rendimiento Mes: ${rendInfo.text}
                 </div>
             </div>

@@ -5,6 +5,15 @@
 
 export const APP_CHANGELOG = [
     {
+        version: "v9.27",
+        fecha: "2026-12-28",
+        tipo: "COMPACTACIÓN DE INVERSIÓN EN ESCRITORIO (SIN SCROLL EN 1920×1080)",
+        color: "var(--blue)",
+        icon: "fa-compress",
+        archivos: ["sw.js", "index.html", "css/styles.css", "js/charts.js", "js/state.js", "js/app.js", "js/financeEngine.js", "js/pdfReport.js", "js/statementImporter.js", "js/changelog.js"],
+        descripcion: "Ajustes de espaciado y altura exclusivos para la pestaña Inversión (#view-inversiones) en escritorio (≥850px), manteniendo la grilla 2×2, el diseño móvil sin cambios, las 2 cajas KPI y el alto del gráfico (320px): relleno vertical de vista (12px → 8px), relleno exterior de la sección superior (20px → 12px 16px), separación entre secciones (20px → 10px), espaciado interno de cada tarjeta (.broker-card: padding 18px → 10px 14px, gap 10px → 5px, header min-height 36px → 32px) y saldo principal (19px → 16.5px). Sin cambios en Inicio, otras pestañas ni Reporte PDF."
+    },
+    {
         version: "v9.26",
         fecha: "2026-12-28",
         tipo: "REORDENAMIENTO DE MENÚ, BOTONES, VERSIÓN Y KPIS DE INICIO",
