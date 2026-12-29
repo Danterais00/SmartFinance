@@ -275,8 +275,143 @@ function buildRiesgoPaisCardData(riesgoList) {
     return { value: formattedVal, subtext, badgeText, badgeClass };
 }
 
+const AR_TIMEZONE = 'America/Argentina/Buenos_Aires';
+
 /**
- * Consulta cotizaciones e índices macro en vivo en paralelo y renderiza la barra superior.
+ * Formatea una fecha en DD/MM/YYYY usando hora oficial de Argentina (con respaldo local)
+ */
+function formatDateAR(dateObj) {
+    if (!(dateObj instanceof Date) || isNaN(dateObj.getTime())) return '';
+    try {
+        const parts = new Intl.DateTimeFormat('es-AR', {
+            timeZone: AR_TIMEZONE,
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric'
+        }).formatToParts(dateObj);
+        const dd = parts.find(p => p.type === 'day')?.value;
+        const mm = parts.find(p => p.type === 'month')?.value;
+        const yyyy = parts.find(p => p.type === 'year')?.value;
+        if (dd && mm && yyyy) return `${dd}/${mm}/${yyyy}`;
+    } catch (e) {}
+    return `${String(dateObj.getDate()).padStart(2, '0')}/${String(dateObj.getMonth() + 1).padStart(2, '0')}/${dateObj.getFullYear()}`;
+}
+
+/**
+ * Formatea una hora en HH:MM (24h) usando hora oficial de Argentina (con respaldo local)
+ */
+function formatTimeAR(dateObj) {
+    if (!(dateObj instanceof Date) || isNaN(dateObj.getTime())) return '';
+    try {
+        const parts = new Intl.DateTimeFormat('es-AR', {
+            timeZone: AR_TIMEZONE,
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false
+        }).formatToParts(dateObj);
+        const hh = parts.find(p => p.type === 'hour')?.value;
+        const min = parts.find(p => p.type === 'minute')?.value;
+        if (hh && min) return `${hh === '24' ? '00' : hh}:${min}`;
+    } catch (e) {}
+    return `${String(dateObj.getHours()).padStart(2, '0')}:${String(dateObj.getMinutes()).padStart(2, '0')}`;
+}
+
+/**
+ * Parsea fechas YYYY-MM-DD (sin desfase de huso horario) o timestamps ISO a DD/MM/YYYY y HH:MM (hora AR)
+ */
+function parseProviderDateValue(rawVal) {
+    if (rawVal === null || rawVal === undefined) return null;
+    const str = String(rawVal).trim();
+    if (!str) return null;
+
+    const plainDateMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (plainDateMatch) {
+        return {
+            dateStr: `${plainDateMatch[3]}/${plainDateMatch[2]}/${plainDateMatch[1]}`,
+            timeStr: '',
+            hasTime: false
+        };
+    }
+
+    const parsed = new Date(str);
+    if (isNaN(parsed.getTime())) return null;
+    return {
+        dateStr: formatDateAR(parsed),
+        timeStr: formatTimeAR(parsed),
+        hasTime: true
+    };
+}
+
+/**
+ * Determina la fecha y hora de referencia del Dólar MEP:
+ * 1. Campo de fecha/hora del proveedor en el objeto MEP (si viene presente)
+ * 2. Última fecha (.fecha) de la serie histórica de ArgentinaDatos para casa 'bolsa'
+ * 3. Fecha y hora de consulta del navegador como último respaldo
+ */
+function resolveMepDateInfo(mepQuote, histDolaresList, queriedAt) {
+    const providerCandidates = [
+        mepQuote?.fechaActualizacion,
+        mepQuote?.fecha
+    ];
+    for (const candidate of providerCandidates) {
+        const parsed = parseProviderDateValue(candidate);
+        if (parsed && parsed.dateStr) {
+            return {
+                ...parsed,
+                source: 'provider'
+            };
+        }
+    }
+
+    if (Array.isArray(histDolaresList) && histDolaresList.length > 0) {
+        const bolsaRows = histDolaresList
+            .filter(r => r && r.casa === 'bolsa' && r.fecha)
+            .sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+        if (bolsaRows.length > 0) {
+            const lastHist = parseProviderDateValue(bolsaRows[bolsaRows.length - 1].fecha);
+            if (lastHist && lastHist.dateStr) {
+                return {
+                    ...lastHist,
+                    source: 'history'
+                };
+            }
+        }
+    }
+
+    return {
+        dateStr: formatDateAR(queriedAt),
+        timeStr: formatTimeAR(queriedAt),
+        hasTime: true,
+        source: 'query'
+    };
+}
+
+function buildMarketTooltip(mepDateInfo, queriedDateStr, queriedTimeStr, isBackup = false) {
+    const parts = [];
+    if (isBackup) {
+        parts.push('Sin conexión (modo respaldo)');
+    }
+    if (mepDateInfo && mepDateInfo.dateStr) {
+        const mepStamp = mepDateInfo.timeStr ? `${mepDateInfo.dateStr} ${mepDateInfo.timeStr}` : mepDateInfo.dateStr;
+        if (mepDateInfo.source === 'provider') {
+            parts.push(`Dólar MEP (proveedor): ${mepStamp}`);
+        } else if (mepDateInfo.source === 'history') {
+            parts.push(`Dólar MEP (histórico): ${mepStamp}`);
+        } else if (!isBackup) {
+            parts.push('Fecha del proveedor no disponible');
+        } else {
+            parts.push(`Dólar MEP: ${mepStamp}`);
+        }
+    }
+    if (queriedDateStr || queriedTimeStr) {
+        const qStamp = [queriedDateStr, queriedTimeStr].filter(Boolean).join(' ');
+        parts.push(`${isBackup ? 'Última consulta' : 'Consultado'}: ${qStamp}`);
+    }
+    return parts.join(' | ');
+}
+
+/**
+ * Consulta cotizaciones e índices macro en paralelo y renderiza la barra superior.
  */
 export async function fetchMarketData() {
     const container = document.getElementById('market-bar-container');
@@ -314,6 +449,11 @@ export async function fetchMarketData() {
             localStorage.setItem('sf_last_mep_fx', String(TIPO_CAMBIO_PRESUPUESTO));
         }
 
+        const queriedAt = new Date();
+        const queriedDateStr = formatDateAR(queriedAt);
+        const queriedTimeStr = formatTimeAR(queriedAt);
+        const mepDateInfo = resolveMepDateInfo(mep, histDolaresData, queriedAt);
+
         const prevCloses = resolvePreviousDollarCloses(histDolaresData, { oficial, blue, bolsa: mep });
         const varOficial = computeDailyPctVar(oficial?.venta, prevCloses.oficial);
         const varBlue = computeDailyPctVar(blue?.venta, prevCloses.blue);
@@ -332,7 +472,11 @@ export async function fetchMarketData() {
                 varMep,
                 ipcCard,
                 rpCard,
-                updatedAt: new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })
+                mepDateStr: mepDateInfo.dateStr,
+                mepTimeStr: mepDateInfo.timeStr,
+                mepDateSource: mepDateInfo.source,
+                updatedDateStr: queriedDateStr,
+                updatedAt: queriedTimeStr
             }));
         } catch (e) {}
 
@@ -347,15 +491,17 @@ export async function fetchMarketData() {
         }
 
         if (statusTag) {
-            statusTag.innerHTML = `<span class="status-pulse-dot"></span> EN VIVO`;
+            const safeDate = /^\d{2}\/\d{2}\/\d{4}$/.test(mepDateInfo.dateStr) ? mepDateInfo.dateStr : queriedDateStr;
+            statusTag.innerHTML = `<span class="status-pulse-dot"></span> ${safeDate}`;
             statusTag.style.borderColor = 'var(--primary)';
             statusTag.style.color = 'var(--primary)';
+            statusTag.title = buildMarketTooltip(mepDateInfo, queriedDateStr, queriedTimeStr, false);
         }
 
         window.dispatchEvent(new CustomEvent('market-fx-updated'));
 
     } catch (error) {
-        console.warn('Fallo en la sincronización en vivo del mercado, utilizando último respaldo:', error);
+        console.warn('Fallo en la sincronización del mercado, utilizando último respaldo:', error);
 
         let snap = null;
         try {
@@ -365,10 +511,23 @@ export async function fetchMarketData() {
         }
 
         if (statusTag) {
-            const timeLabel = (snap && snap.updatedAt) ? ` (${snap.updatedAt})` : '';
-            statusTag.innerHTML = `<span class="status-pulse-dot" style="background:var(--warning);"></span> MODO RESPALDO${timeLabel}`;
+            const fallbackDateRaw = (snap && (snap.mepDateStr || snap.updatedDateStr)) || '';
+            const safeFallbackDate = /^\d{2}\/\d{2}\/\d{4}$/.test(fallbackDateRaw) ? fallbackDateRaw : '';
+            const dateSuffix = safeFallbackDate ? ` ${safeFallbackDate}` : '';
+            statusTag.innerHTML = `<span class="status-pulse-dot" style="background:var(--warning);"></span> Modo Respaldo${dateSuffix}`;
             statusTag.style.borderColor = 'var(--warning)';
             statusTag.style.color = 'var(--warning)';
+
+            if (snap) {
+                const snapMepInfo = {
+                    dateStr: safeFallbackDate,
+                    timeStr: snap.mepTimeStr || '',
+                    source: snap.mepDateSource || 'query'
+                };
+                statusTag.title = buildMarketTooltip(snapMepInfo, snap.updatedDateStr || '', snap.updatedAt || '', true);
+            } else {
+                statusTag.title = 'Sin conexión y sin datos previos guardados en este dispositivo';
+            }
         }
 
         if (container) {

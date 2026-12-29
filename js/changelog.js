@@ -5,6 +5,15 @@
 
 export const APP_CHANGELOG = [
     {
+        version: "v9.28",
+        fecha: "2026-12-28",
+        tipo: "FECHA DE DÓLAR MEP EN MARQUESINA DE MERCADO",
+        color: "var(--primary)",
+        icon: "fa-calendar-day",
+        archivos: ["sw.js", "index.html", "js/supabaseClient.js", "js/state.js", "js/app.js", "js/charts.js", "js/financeEngine.js", "js/pdfReport.js", "js/statementImporter.js", "js/changelog.js"],
+        descripcion: "Reemplazo de la leyenda 'EN VIVO' en la marquesina de Mercado por la fecha DD/MM/YYYY correspondiente al Dólar MEP (manteniendo el estilo verde y punto indicador): estado inicial 'Cargando...', fecha obtenida desde la respuesta del proveedor si viene presente, con respaldo a la última fecha histórica de 'bolsa' (ArgentinaDatos) y como último recurso a la fecha de consulta; tooltip con el detalle completo de fecha/hora del dato y de consulta en hora Argentina. En modo sin conexión muestra 'Modo Respaldo DD/MM/YYYY' (compatible con respaldos previos guardados en localStorage)."
+    },
+    {
         version: "v9.27",
         fecha: "2026-12-28",
         tipo: "COMPACTACIÓN DE INVERSIÓN EN ESCRITORIO (SIN SCROLL EN 1920×1080)",
