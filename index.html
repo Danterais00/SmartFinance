@@ -36,10 +36,10 @@
     <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
 
     <!-- Hoja de Estilos con control de versión de caché -->
-    <link rel="stylesheet" href="css/styles.css?v=9.25">
+    <link rel="stylesheet" href="css/styles.css?v=9.26">
 
     <!-- Script Modular Orquestador -->
-    <script type="module" src="js/app.js?v=9.25"></script>
+    <script type="module" src="js/app.js?v=9.26"></script>
 </head>
 <body>
 
@@ -50,7 +50,7 @@
     <div id="login-screen">
         <div class="brand" style="margin-bottom: 24px;">
             <h1>Smart<span>Finance</span></h1>
-            <span class="app-ver-tag">PWA CONSOLE V9.25</span>
+            <span class="app-ver-tag">PWA CONSOLE V9.26</span>
         </div>
         <form id="form-auth-login">
             <div class="input-group">
@@ -81,6 +81,7 @@
             <div class="header-brand-box">
                 <h2>Smart<span>Finance</span></h2>
                 <span class="header-version">MODULAR ARCHITECTURE</span>
+                <span class="header-app-version" id="header-app-version">V9.26</span>
             </div>
             <div style="display: flex; align-items: center; gap: 8px;">
                 <div class="input-wrapper" style="width: auto;">
@@ -234,8 +235,8 @@
                 <form id="unified-engine-form">
                     <label style="display:block; font-size:11px; color:var(--text-muted); margin-bottom:8px; font-weight:600; text-transform:uppercase;">Tipo de Operación</label>
                     <div class="action-type-selector-grid" id="action-type-selector-group">
-                        <button type="button" class="btn-type-pill active" data-type="GASTO" onclick="window.UI.selectActionType('GASTO', this)"><i class="fa-solid fa-arrow-trend-down"></i> Gasto</button>
                         <button type="button" class="btn-type-pill" data-type="INGRESO" onclick="window.UI.selectActionType('INGRESO', this)"><i class="fa-solid fa-arrow-trend-up"></i> Ingreso</button>
+                        <button type="button" class="btn-type-pill active" data-type="GASTO" onclick="window.UI.selectActionType('GASTO', this)"><i class="fa-solid fa-arrow-trend-down"></i> Gasto</button>
                         <button type="button" class="btn-type-pill" data-type="TRANSFERENCIA" onclick="window.UI.selectActionType('TRANSFERENCIA', this)"><i class="fa-solid fa-arrow-right-arrow-left"></i> Pase / Tarjeta</button>
                         <button type="button" class="btn-type-pill" data-type="CAMBIO_DIVISAS" onclick="window.UI.selectActionType('CAMBIO_DIVISAS', this)"><i class="fa-solid fa-money-bill-transfer"></i> Divisas</button>
                         <button type="button" class="btn-type-pill btn-type-pill-span" data-type="RENDIMIENTO" onclick="window.UI.selectActionType('RENDIMIENTO', this)"><i class="fa-solid fa-chart-line"></i> Rendimiento</button>
