@@ -36,10 +36,10 @@
     <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
 
     <!-- Hoja de Estilos con control de versión de caché -->
-    <link rel="stylesheet" href="css/styles.css?v=9.27">
+    <link rel="stylesheet" href="css/styles.css?v=9.28">
 
     <!-- Script Modular Orquestador -->
-    <script type="module" src="js/app.js?v=9.27"></script>
+    <script type="module" src="js/app.js?v=9.28"></script>
 </head>
 <body>
 
@@ -50,7 +50,7 @@
     <div id="login-screen">
         <div class="brand" style="margin-bottom: 24px;">
             <h1>Smart<span>Finance</span></h1>
-            <span class="app-ver-tag">PWA CONSOLE V9.27</span>
+            <span class="app-ver-tag">PWA CONSOLE V9.28</span>
         </div>
         <form id="form-auth-login">
             <div class="input-group">
@@ -81,7 +81,7 @@
             <div class="header-brand-box">
                 <h2>Smart<span>Finance</span></h2>
                 <span class="header-version">MODULAR ARCHITECTURE</span>
-                <span class="header-app-version" id="header-app-version">V9.27</span>
+                <span class="header-app-version" id="header-app-version">V9.28</span>
             </div>
             <div style="display: flex; align-items: center; gap: 8px;">
                 <div class="input-wrapper" style="width: auto;">
@@ -103,13 +103,13 @@
         <!-- VISTA 1: INICIO (DASHBOARD SIN SCROLL) -->
         <main class="view-container active" id="view-inicio">
             
-            <!-- BLOQUE 1: MARQUESINA MACROECONOMÍA & DIVISAS EN VIVO -->
-            <section class="macro-ticker-section" aria-label="Mercado Macro y Divisas en Vivo">
+            <!-- BLOQUE 1: MARQUESINA MACROECONOMÍA & DIVISAS -->
+            <section class="macro-ticker-section" aria-label="Mercado Macro y Divisas">
                 <div class="macro-ticker-badge-box">
                     <span class="macro-indicator-bar"></span>
                     <span class="macro-ticker-label">MERCADO</span>
-                    <span id="market-status-tag" class="macro-status-badge">
-                        <span class="status-pulse-dot"></span> EN VIVO
+                    <span id="market-status-tag" class="macro-status-badge" title="Consultando cotizaciones...">
+                        <span class="status-pulse-dot"></span> Cargando...
                     </span>
                 </div>
                 <div class="macro-ticker-viewport" id="market-bar-container"></div>
