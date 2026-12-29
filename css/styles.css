@@ -43,10 +43,11 @@ body { background-color: var(--bg-main); color: var(--text-main); min-height: 10
 .btn:hover { background-color: #2563eb !important; }
 .btn-sm { width: auto !important; padding: 8px 14px !important; font-size: 12px !important; border-radius: 8px !important; }
 
-.app-header { display: flex; justify-content: space-between; align-items: center; background: var(--bg-card); padding: 10px 20px; border-bottom: 1px solid var(--border-color); position: sticky; top: 0; z-index: 999; }
+.app-header { display: flex; justify-content: space-between; align-items: center; background: var(--bg-card); padding: 7px 20px; border-bottom: 1px solid var(--border-color); position: sticky; top: 0; z-index: 999; }
 .app-header h2 { font-family: 'Urbanist', sans-serif; font-size: 20px; font-weight: 700; line-height: 1.1; }
 .app-header .header-brand-box { display: flex; flex-direction: column; justify-content: center; }
-.app-header .header-version { font-size: 10px; color: var(--text-muted); font-weight: 600; letter-spacing: 0.5px; margin-top: 1px; }
+.app-header .header-version { font-size: 10px; color: var(--text-muted); font-weight: 600; letter-spacing: 0.5px; margin-top: 1px; line-height: 1.15; }
+.app-header .header-app-version { font-size: 9px; color: var(--text-muted); font-weight: 700; letter-spacing: 0.6px; margin-top: 1px; line-height: 1.1; opacity: 0.85; }
 
 .view-container { display: none; width: 100%; max-width: 1200px; padding: 12px 16px; margin: 0 auto; }
 .view-container.active { display: block; }
@@ -197,12 +198,13 @@ body { background-color: var(--bg-main); color: var(--text-main); min-height: 10
     min-height: 78px !important; 
     height: 78px !important; 
     width: 100% !important; 
+    container-type: inline-size;
     transition: transform 0.2s ease, border-color 0.2s ease; 
 }
 .card:hover { border-color: rgba(59, 130, 246, 0.4) !important; transform: translateY(-2px); }
 .card-title { font-size: 10px; color: var(--text-muted); text-transform: uppercase; font-weight: 700; letter-spacing: 0.5px; }
 .card-value { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 1px; height: 100%; overflow: hidden; margin-top: 2px; }
-.card-value .main-val { font-size: 14.5px; font-weight: 700; font-family: 'Urbanist', sans-serif !important; display: block; line-height: 1.2; white-space: nowrap; }
+.card-value .main-val { font-size: 20px; font-size: clamp(15.5px, 14.5cqi, 24px); font-weight: 700; font-family: 'Urbanist', sans-serif !important; display: block; line-height: 1.08; white-space: nowrap; }
 .card-value .sub-val { font-size: clamp(9.5px, 0.95vw, 11px); font-family: 'Urbanist'; display: block; line-height: 1.15; min-height: 13px; white-space: nowrap; font-weight: 700; }
 
 /* 3. BANNER DE EJECUCIÓN PRESUPUESTARIA GLOBAL EN INICIO */
@@ -494,8 +496,8 @@ body { background-color: var(--bg-main); color: var(--text-main); min-height: 10
     body { padding-left: 310px !important; padding-bottom: 0 !important; }
     
     #view-inicio.active {
-        height: calc(100vh - 58px) !important;
-        max-height: calc(100vh - 58px) !important;
+        height: calc(100vh - 62px) !important;
+        max-height: calc(100vh - 62px) !important;
         box-sizing: border-box !important;
         display: flex !important;
         flex-direction: column !important;
@@ -543,6 +545,11 @@ body { background-color: var(--bg-main); color: var(--text-main); min-height: 10
     .tab-label-rapido { display: inline-block !important; font-size: 13.5px !important; font-weight: 600; line-height: 1.2; }
     .tab-item.active .tab-label-rapido { color: var(--blue) !important; }
     .tab-item-center span:not(.tab-label-rapido) { display: none !important; }
+    #btn-nav-inicio { order: 1; }
+    #btn-nav-rapido { order: 2; }
+    #btn-nav-mas { order: 3; }
+    #btn-nav-inversiones { order: 4; }
+    #btn-nav-config { order: 5; }
 }
 
 /* PANELES GENERALES Y REPORTES */
